@@ -234,16 +234,16 @@ impl Gallery {
 
         h_flex()
             .when(should_hide, |el| el.hidden())
-            .occlude()
             .p_4()
             .w_full()
             .absolute()
             .bottom_4()
             .justify_center()
-            .shadow_2xl()
             .child(
                 h_flex()
                     .id("info-bar")
+                    .occlude()
+                    .shadow_2xl()
                     .min_w_0()
                     .max_w(px(350.))
                     .w_full()
@@ -337,6 +337,8 @@ impl Focusable for Gallery {
 impl Render for Gallery {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         v_flex()
+            .id(super::CONTEXT_GALLERY)
+            .role(gpui_kit::gpui::Role::Group)
             .key_context(super::CONTEXT_GALLERY)
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::handle_apply_preset))
