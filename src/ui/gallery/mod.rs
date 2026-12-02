@@ -301,7 +301,7 @@ impl Gallery {
         let bookmarked: Option<HashSet<ContentHash>> = (self.page == Page::Bookmarks)
             .then(|| self.library.bookmarks.iter().copied().collect());
 
-        let query = query.to_lowercase();
+        let query = query.to_lowercase().replace('\\', "/");
         let (required, excluded) = util::parse_search(&query);
 
         let matched_groups = (self.match_duplicate_groups && self.page == Page::Duplicates)

@@ -86,7 +86,7 @@ impl ImageEntry {
     ) -> Self {
         let thumb = thumb_dir.join(format!("{:016x}.png", content_hash.0));
         let thumb_exists = thumb.exists();
-        let path_lower: Arc<str> = Arc::from(file.path.to_string_lossy().to_lowercase());
+        let path_lower: Arc<str> = Arc::from(file.path.to_string_lossy().to_lowercase().replace('\\', "/"));
         let path_date = crate::core::path::extract_date_from_path(&file.path);
 
         Self {
