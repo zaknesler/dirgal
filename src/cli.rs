@@ -15,6 +15,10 @@ pub struct Args {
     #[clap(long)]
     pub clear_cache: bool,
 
+    /// Open from the cache without scanning for changes
+    #[clap(long, conflicts_with = "generate_thumbs")]
+    pub no_scan: bool,
+
     /// Pre-generate all thumbnails before opening
     #[clap(long)]
     pub generate_thumbs: bool,

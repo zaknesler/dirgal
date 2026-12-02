@@ -8,6 +8,9 @@ pub enum AppError {
     #[error("User system config directory not found")]
     ConfigDirNotFound,
 
+    #[error("No cache found for the given paths, run without --no-scan first")]
+    NoCache,
+
     #[error("Asset not found: {0}")]
     AssetNotFound(String),
 
