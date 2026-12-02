@@ -28,7 +28,6 @@ pub struct Args {
     pub purge_thumbs: bool,
 
     /// Paths to include in the gallery
-    #[clap(trailing_var_arg = true)]
     pub paths: Option<Vec<String>>,
 }
 
