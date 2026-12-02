@@ -113,9 +113,21 @@ impl Store {
 
     /// Write the cache entries back out to disk
     pub fn save(&self) -> AppResult<()> {
+        self.save_with_entries(&HashMap::new())
+    }
+
+    /// Write the existing cache plus the given entries to disk
+    pub fn save_with_entries(&self, new_entries: &HashMap<PathBuf, CachedImage>) -> AppResult<()> {
+        let mut entries = self.cache.clone();
+        entries.extend(
+            new_entries
+                .iter()
+                .map(|(path, entry)| (path.clone(), *entry)),
+        );
+
         let file = CacheFile {
             version: CACHE_VERSION,
-            entries: self.cache.clone(),
+            entries,
             roots: self.roots.clone(),
         };
 

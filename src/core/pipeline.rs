@@ -13,10 +13,11 @@ use std::{
     path::Path,
     path::PathBuf,
     sync::Mutex,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 const UPDATE_DURATION_MS: u64 = 80;
+const SAVE_INTERVAL: Duration = Duration::from_secs(15);
 
 pub struct DiscoveredImages {
     pub images: Vec<ImageEntry>,
@@ -189,15 +190,11 @@ pub fn build_image_entries(
 
     let mut store = Store::load();
     let mut retained = Vec::new();
+    let mut listings = Vec::new();
     for scan in roots {
         match scan.result {
             ScanResult::Complete => {
-                tracing::debug!(
-                    root = %scan.root.display(),
-                    images = scan.image_paths.len(),
-                    "saving root listing"
-                );
-                store.replace_root_listing(scan.root, scan.image_paths);
+                listings.push((scan.root, scan.image_paths));
             }
             ScanResult::Incomplete { errors } => {
                 tracing::debug!(
@@ -213,11 +210,15 @@ pub fn build_image_entries(
         }
     }
 
+    let new_entries: Mutex<HashMap<PathBuf, CachedImage>> = Mutex::new(HashMap::new());
+    let last_saved = Mutex::new(Instant::now());
+
     let mut images = found
         .into_par_iter()
         .progress_with(bar.clone())
         .map(|f| {
-            let (hash, dimensions) = resolve_meta(&f, &store);
+            let (hash, dimensions) = resolve_meta(&f, &store, &new_entries);
+            save_progress(&store, &new_entries, &last_saved);
             ImageEntry::new(f, thumb_dir, ContentHash(hash), dimensions)
         })
         .collect::<Vec<ImageEntry>>();
@@ -265,6 +266,14 @@ pub fn build_image_entries(
         .collect::<HashMap<PathBuf, CachedImage>>();
 
     store.merge_entries(entries);
+    for (root, image_paths) in listings {
+        tracing::debug!(
+            root = %root.display(),
+            images = image_paths.len(),
+            "saving root listing"
+        );
+        store.replace_root_listing(root, image_paths);
+    }
 
     if let Err(err) = store.save() {
         tracing::warn!(error = %err, "failed to write store file");
@@ -276,8 +285,37 @@ pub fn build_image_entries(
     })
 }
 
+/// Periodically save newly-computed entries so an interrupted scan keeps its progress
+fn save_progress(
+    store: &Store,
+    new_entries: &Mutex<HashMap<PathBuf, CachedImage>>,
+    last_saved: &Mutex<Instant>,
+) {
+    let Ok(mut last) = last_saved.try_lock() else {
+        return;
+    };
+    if last.elapsed() < SAVE_INTERVAL {
+        return;
+    }
+
+    let snapshot = new_entries.lock().unwrap().clone();
+    if snapshot.is_empty() {
+        return;
+    }
+
+    match store.save_with_entries(&snapshot) {
+        Ok(()) => tracing::debug!(entries = snapshot.len(), "saved scan progress"),
+        Err(err) => tracing::warn!(error = %err, "failed to save scan progress"),
+    }
+    *last = Instant::now();
+}
+
 /// Resolve the content hash and pixel dimensions
-fn resolve_meta(file: &FoundFile, store: &Store) -> (u64, Option<(u32, u32)>) {
+fn resolve_meta(
+    file: &FoundFile,
+    store: &Store,
+    new_entries: &Mutex<HashMap<PathBuf, CachedImage>>,
+) -> (u64, Option<(u32, u32)>) {
     // Check the store for an existing entry
     if let Some(entry) = store.get(&file.path, file.bytes, file.modified) {
         return (entry.hash, entry.dimensions);
@@ -289,6 +327,17 @@ fn resolve_meta(file: &FoundFile, store: &Store) -> (u64, Option<(u32, u32)>) {
         hash_path(&file.path)
     });
     let dimensions = image::read_dimensions(&file.path);
+
+    new_entries.lock().unwrap().insert(
+        file.path.clone(),
+        CachedImage {
+            size: file.bytes,
+            modified: file.modified.and_then(to_epoch_secs),
+            created: file.created.and_then(to_epoch_secs),
+            hash,
+            dimensions,
+        },
+    );
 
     (hash, dimensions)
 }
