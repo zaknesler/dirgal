@@ -25,7 +25,7 @@ fn main() -> error::AppResult<()> {
     }
 
     if args.clear_cache {
-        Store::clear_cache()?;
+        Store::clear_cache(&roots)?;
         return Ok(());
     }
 
