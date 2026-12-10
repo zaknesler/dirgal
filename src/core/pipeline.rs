@@ -188,24 +188,22 @@ pub fn build_image_entries(
     );
     bar.set_message(format!("hashing {} image(s)", found.len()));
 
-    let mut store = Store::load();
+    let root_paths = roots
+        .iter()
+        .map(|scan| scan.root.clone())
+        .collect::<Vec<_>>();
+    let mut store = Store::load(&root_paths);
     let mut retained = Vec::new();
-    let mut listings = Vec::new();
-    for scan in roots {
-        match scan.result {
-            ScanResult::Complete => {
-                listings.push((scan.root, scan.image_paths));
-            }
-            ScanResult::Incomplete { errors } => {
-                tracing::debug!(
-                    root = %scan.root.display(),
-                    images = scan.image_paths.len(),
-                    errors,
-                    "retaining previous root listing"
-                );
-                if let Some(images) = store.cached_images(std::slice::from_ref(&scan.root)) {
-                    retained.extend(images);
-                }
+    for scan in &roots {
+        if let ScanResult::Incomplete { errors } = scan.result {
+            tracing::debug!(
+                root = %scan.root.display(),
+                images = scan.image_paths.len(),
+                errors,
+                "retaining previous root listing"
+            );
+            if let Some(images) = store.cached_images(std::slice::from_ref(&scan.root)) {
+                retained.extend(images);
             }
         }
     }
@@ -265,19 +263,21 @@ pub fn build_image_entries(
         })
         .collect::<HashMap<PathBuf, CachedImage>>();
 
-    store.merge_entries(entries);
-    for (root, image_paths) in listings {
-        tracing::debug!(
-            root = %root.display(),
-            images = image_paths.len(),
-            "saving root listing"
-        );
-        store.replace_root_listing(root, image_paths);
+    for scan in &roots {
+        match scan.result {
+            ScanResult::Complete => {
+                tracing::debug!(
+                    root = %scan.root.display(),
+                    images = scan.image_paths.len(),
+                    "saving root listing"
+                );
+                store.replace_root_entries(&scan.root, &scan.image_paths, &entries);
+            }
+            ScanResult::Incomplete { .. } => store.merge_root_entries(&scan.root, &entries),
+        }
     }
 
-    if let Err(err) = store.save() {
-        tracing::warn!(error = %err, "failed to write store file");
-    }
+    store.save();
 
     Ok(DiscoveredImages {
         images,
@@ -303,10 +303,7 @@ fn save_progress(
         return;
     }
 
-    match store.save_with_entries(&snapshot) {
-        Ok(()) => tracing::debug!(entries = snapshot.len(), "saved scan progress"),
-        Err(err) => tracing::warn!(error = %err, "failed to save scan progress"),
-    }
+    store.save_with_entries(&snapshot);
     *last = Instant::now();
 }
 

@@ -7,11 +7,11 @@ use std::{
 };
 
 const PROJECT_DIR: &str = "dirgal";
-const CACHE_FILE_NAME: &str = "cache";
+const ROOT_CACHE_FILE_NAME: &str = ".dirgal-cache";
 const BOOKMARKS_FILE_NAME: &str = "bookmarks";
 
 // Use separate versions for the cache and bookmarks files
-const CACHE_VERSION: u32 = 3;
+const CACHE_VERSION: u32 = 1;
 const BOOKMARKS_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -23,16 +23,10 @@ pub struct CachedImage {
     pub dimensions: Option<(u32, u32)>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct RootListing {
-    image_paths: Vec<PathBuf>,
-}
-
 #[derive(Debug, Default, Serialize, Deserialize)]
-struct CacheFile {
+struct RootCacheFile {
     version: u32,
-    entries: HashMap<PathBuf, CachedImage>,
-    roots: HashMap<PathBuf, RootListing>,
+    entries: HashMap<String, CachedImage>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -43,30 +37,28 @@ struct BookmarksFile {
 
 #[derive(Debug, Default)]
 pub struct Store {
-    cache: HashMap<PathBuf, CachedImage>,
-    roots: HashMap<PathBuf, RootListing>,
+    roots: Vec<PathBuf>,
+    caches: HashMap<PathBuf, HashMap<String, CachedImage>>,
     pub bookmarks: Vec<u64>,
 }
 
 impl Store {
-    /// Load the cache and bookmarks files
-    pub fn load() -> Self {
-        let cache = Self::load_cache();
-        let cached_paths = cache
-            .roots
-            .values()
-            .map(|listing| listing.image_paths.len())
-            .sum::<usize>();
+    /// Load the cache file for each root and the bookmarks file
+    pub fn load(roots: &[PathBuf]) -> Self {
+        let caches = roots
+            .iter()
+            .filter_map(|root| Some((root.clone(), Self::load_root_cache(root)?)))
+            .collect::<HashMap<_, _>>();
         tracing::debug!(
-            images = cache.entries.len(),
-            roots = cache.roots.len(),
-            paths = cached_paths,
+            roots = roots.len(),
+            cached_roots = caches.len(),
+            images = caches.values().map(HashMap::len).sum::<usize>(),
             "loaded cache"
         );
 
         Self {
-            cache: cache.entries,
-            roots: cache.roots,
+            roots: roots.to_vec(),
+            caches,
             bookmarks: Self::load_bookmarks(),
         }
     }
@@ -79,21 +71,25 @@ impl Store {
         modified: Option<SystemTime>,
     ) -> Option<&CachedImage> {
         let mtime = to_epoch_secs(modified?)?;
-        let entry = self.cache.get(path)?;
+        let entry = self
+            .caches
+            .iter()
+            .find_map(|(root, cache)| cache.get(&to_key(root, path)?))?;
 
         (entry.size == size && entry.modified == Some(mtime)).then_some(entry)
     }
 
-    /// Load the cached images for every requested root, returning `None` if any data is missing
+    /// Maybe load the cached images for every requested root, or `None` if any root has no cache
     pub fn cached_images(&self, roots: &[PathBuf]) -> Option<Vec<(PathBuf, CachedImage)>> {
         let mut seen = HashSet::new();
         let mut images = Vec::new();
 
         for root in roots {
-            let listing = self.roots.get(root)?;
-            for path in &listing.image_paths {
-                if seen.insert(path) {
-                    images.push((path.clone(), *self.cache.get(path)?));
+            let cache = self.caches.get(root)?;
+            for (key, entry) in cache {
+                let path = from_key(root, key);
+                if seen.insert(path.clone()) {
+                    images.push((path, *entry));
                 }
             }
         }
@@ -101,37 +97,52 @@ impl Store {
         Some(images)
     }
 
-    /// Merge newly-computed entries in, overwriting any existing entry at the same path
-    pub fn merge_entries(&mut self, entries: HashMap<PathBuf, CachedImage>) {
-        self.cache.extend(entries);
+    /// Replace a root's cache with the given entries for its complete listing
+    pub fn replace_root_entries(
+        &mut self,
+        root: &Path,
+        image_paths: &[PathBuf],
+        entries: &HashMap<PathBuf, CachedImage>,
+    ) {
+        let cache = image_paths
+            .iter()
+            .filter_map(|path| Some((to_key(root, path)?, *entries.get(path)?)))
+            .collect();
+        self.caches.insert(root.to_path_buf(), cache);
     }
 
-    /// Replace the last complete listing for a root
-    pub fn replace_root_listing(&mut self, root: PathBuf, image_paths: Vec<PathBuf>) {
-        self.roots.insert(root, RootListing { image_paths });
-    }
-
-    /// Write the cache entries back out to disk
-    pub fn save(&self) -> AppResult<()> {
-        self.save_with_entries(&HashMap::new())
-    }
-
-    /// Write the existing cache plus the given entries to disk
-    pub fn save_with_entries(&self, new_entries: &HashMap<PathBuf, CachedImage>) -> AppResult<()> {
-        let mut entries = self.cache.clone();
-        entries.extend(
-            new_entries
+    /// Merge the given entries into a root's cache, keeping any existing entries
+    pub fn merge_root_entries(&mut self, root: &Path, entries: &HashMap<PathBuf, CachedImage>) {
+        let cache = self.caches.entry(root.to_path_buf()).or_default();
+        cache.extend(
+            entries
                 .iter()
-                .map(|(path, entry)| (path.clone(), *entry)),
+                .filter_map(|(path, entry)| Some((to_key(root, path)?, *entry))),
         );
+    }
 
-        let file = CacheFile {
-            version: CACHE_VERSION,
-            entries,
-            roots: self.roots.clone(),
-        };
+    /// Write each root's cache file
+    pub fn save(&self) {
+        for (root, cache) in &self.caches {
+            Self::save_root_cache(root, cache.clone());
+        }
+    }
 
-        write_file(Self::cache_path()?, &file)
+    /// Write each root's cache file plus the given entries, skipping roots with none
+    pub fn save_with_entries(&self, new_entries: &HashMap<PathBuf, CachedImage>) {
+        for root in &self.roots {
+            let mut new_for_root = new_entries
+                .iter()
+                .filter_map(|(path, entry)| Some((to_key(root, path)?, *entry)))
+                .peekable();
+            if new_for_root.peek().is_none() {
+                continue;
+            }
+
+            let mut cache = self.caches.get(root).cloned().unwrap_or_default();
+            cache.extend(new_for_root);
+            Self::save_root_cache(root, cache);
+        }
     }
 
     /// Overwrite the bookmarks file with the given bookmarks
@@ -144,31 +155,41 @@ impl Store {
         write_file(Self::bookmarks_path()?, &file)
     }
 
-    /// Clear all cached hash entries, leaving bookmarks untouched
-    pub fn clear_cache() -> AppResult<()> {
-        write_file(Self::cache_path()?, &CacheFile::default())
-    }
-
-    /// Load the cache file, defaulting to empty if it doesn't exist
-    fn load_cache() -> CacheFile {
-        let Ok(path) = Self::cache_path() else {
-            return CacheFile::default();
-        };
-
-        let Ok(bytes) = std::fs::read(&path) else {
-            return CacheFile::default();
-        };
-
-        let Ok(file) = postcard::from_bytes::<CacheFile>(&bytes) else {
-            tracing::warn!(path = %path.display(), "failed to decode cache file, ignoring");
-            return CacheFile::default();
-        };
-
-        if file.version != CACHE_VERSION {
-            return CacheFile::default();
+    /// Delete the cache file in each root, leaving bookmarks untouched
+    pub fn clear_cache(roots: &[PathBuf]) -> AppResult<()> {
+        for root in roots {
+            match std::fs::remove_file(root.join(ROOT_CACHE_FILE_NAME)) {
+                Err(err) if err.kind() != std::io::ErrorKind::NotFound => return Err(err.into()),
+                _ => {}
+            }
         }
 
-        file
+        Ok(())
+    }
+
+    /// Maybe load a root's cache file, unless it's missing
+    fn load_root_cache(root: &Path) -> Option<HashMap<String, CachedImage>> {
+        let path = root.join(ROOT_CACHE_FILE_NAME);
+        let bytes = std::fs::read(&path).ok()?;
+
+        let Ok(file) = postcard::from_bytes::<RootCacheFile>(&bytes) else {
+            tracing::warn!(path = %path.display(), "failed to decode cache file, ignoring");
+            return None;
+        };
+
+        (file.version == CACHE_VERSION).then_some(file.entries)
+    }
+
+    fn save_root_cache(root: &Path, entries: HashMap<String, CachedImage>) {
+        let path = root.join(ROOT_CACHE_FILE_NAME);
+        let file = RootCacheFile {
+            version: CACHE_VERSION,
+            entries,
+        };
+
+        if let Err(err) = write_file(path.clone(), &file) {
+            tracing::warn!(path = %path.display(), error = %err, "failed to write cache file");
+        }
     }
 
     fn load_bookmarks() -> Vec<u64> {
@@ -190,10 +211,6 @@ impl Store {
         }
 
         file.bookmarks
-    }
-
-    fn cache_path() -> AppResult<PathBuf> {
-        Ok(Self::data_dir()?.join(CACHE_FILE_NAME))
     }
 
     fn bookmarks_path() -> AppResult<PathBuf> {
@@ -229,6 +246,24 @@ fn write_file<T: Serialize>(path: PathBuf, value: &T) -> AppResult<()> {
     std::fs::rename(&tmp, &path)?;
 
     Ok(())
+}
+
+/// Maybe convert a path under the root to a slash-separated key
+fn to_key(root: &Path, path: &Path) -> Option<String> {
+    let parts = path
+        .strip_prefix(root)
+        .ok()?
+        .components()
+        .map(|c| c.as_os_str().to_str())
+        .collect::<Option<Vec<_>>>()?;
+
+    Some(parts.join("/"))
+}
+
+fn from_key(root: &Path, key: &str) -> PathBuf {
+    let mut path = root.to_path_buf();
+    path.extend(key.split('/'));
+    path
 }
 
 fn to_epoch_secs(time: SystemTime) -> Option<u64> {

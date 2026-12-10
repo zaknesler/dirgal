@@ -1,7 +1,6 @@
 use crate::core::{
     config::Settings,
     image::{ContentHash, ImageEntry, ImageId, SMALL_FILE_BYTES},
-    scan::ScanSource,
     store::Store,
     util,
 };
@@ -68,7 +67,7 @@ impl Gallery {
 
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let state = state::SharedAppState::from_app(cx).entity().clone();
-        let refresh_on_start = state.read(cx).scanner.source == ScanSource::Cache;
+        let refresh_on_start = state.read(cx).refresh_on_start;
 
         cx.observe(&state, |this, _, cx| {
             this.reflow(cx);

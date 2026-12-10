@@ -31,7 +31,7 @@ pub struct ImageScanner {
 impl ImageScanner {
     /// Build an image scanner from the last complete listings for all requested roots
     pub fn from_cache(roots: Vec<PathBuf>, thumb_dir: PathBuf) -> Option<Self> {
-        let store = Store::load();
+        let store = Store::load(&roots);
         let mut cached = store.cached_images(&roots)?;
         cached.sort_by(|a, b| crate::core::path::compare_paths(&a.0, &b.0));
 

@@ -2,8 +2,11 @@ use crate::ui::{
     gallery::Gallery,
     state::{AppState, SharedAppState},
 };
-use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::gpui::{App, TitlebarOptions, WindowOptions, px, size};
+use gpui_kit::{
+    TaskExt,
+    component::{Theme, ThemeMode},
+};
 
 pub fn create_window(state: AppState) {
     gpui_kit::application()
@@ -37,7 +40,7 @@ pub fn create_window(state: AppState) {
             cx.set_global(shared);
 
             gpui_kit::open_window(options, cx, |window, cx| Gallery::view(window, cx))
-                .expect("failed to open window");
+                .detach_and_log_err(cx);
 
             cx.activate(true);
         });

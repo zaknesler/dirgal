@@ -11,9 +11,13 @@ pub struct Args {
     #[clap(long, short)]
     pub config: Option<String>,
 
-    /// Clear cached image metadata and last known paths (does not affect bookmarks)
+    /// Clear the cache file in each given path (does not affect bookmarks)
     #[clap(long)]
     pub clear_cache: bool,
+
+    /// Open from the cache without scanning for changes
+    #[clap(long, conflicts_with = "generate_thumbs")]
+    pub no_scan: bool,
 
     /// Pre-generate all thumbnails before opening
     #[clap(long)]
@@ -24,7 +28,6 @@ pub struct Args {
     pub purge_thumbs: bool,
 
     /// Paths to include in the gallery
-    #[clap(trailing_var_arg = true)]
     pub paths: Option<Vec<String>>,
 }
 

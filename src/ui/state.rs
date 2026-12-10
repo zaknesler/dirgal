@@ -4,6 +4,7 @@ use gpui_kit::gpui::AppContext as _;
 pub struct AppState {
     pub config: crate::core::config::AppConfig,
     pub scanner: crate::core::scan::ImageScanner,
+    pub refresh_on_start: bool,
 }
 
 impl gpui_kit::gpui::EventEmitter<()> for AppState {}
