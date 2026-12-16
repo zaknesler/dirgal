@@ -33,4 +33,4 @@ jobs:
         with:
           artifacts: _binaries/dirgal*
           body: "[wip]"
-          draft: true
+          draft: false
