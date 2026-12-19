@@ -187,6 +187,11 @@ impl ImageTile {
             IconAsset::NotepadText,
             Box::new(actions::CopyPathToClipboard::Path(src_path.to_path_buf())),
         )
+        .menu_with_icon(
+            "Open in new window",
+            IconAsset::PictureInPicture,
+            Box::new(actions::OpenInPreviewWindow::Path(src_path.to_path_buf())),
+        )
         .separator()
         .when(page != Page::Gallery, |menu| {
             menu.menu_with_icon(

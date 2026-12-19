@@ -42,6 +42,7 @@ pub enum IconAsset {
     Minimize,
     Minus,
     NotepadText,
+    PictureInPicture,
     Plus,
     Recycle,
     Refresh,

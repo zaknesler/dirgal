@@ -364,6 +364,7 @@ impl Render for Gallery {
             .on_action(cx.listener(Self::handle_trash_file))
             .on_action(cx.listener(Self::handle_delete_file))
             .on_action(cx.listener(Self::handle_open_in_finder))
+            .on_action(cx.listener(Self::handle_open_in_preview_window))
             .on_action(cx.listener(Self::handle_reveal_in_gallery))
             .on_action(cx.listener(Self::handle_focus_search))
             .on_action(cx.listener(Self::handle_jump_to_top))

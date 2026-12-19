@@ -1,3 +1,4 @@
+use crate::ui::preview::PreviewWindow;
 use crate::ui::{
     gallery::view::{Direction, GalleryViewEvent, GroupHash, ScrollTarget, SelectionMode},
     model::*,
@@ -11,6 +12,7 @@ use crate::{
     },
     ui::gallery::Gallery,
 };
+use gpui_kit::TaskExt as _;
 use gpui_kit::component::WindowExt;
 use gpui_kit::component::{
     input::{InputEvent, InputState},
@@ -452,6 +454,35 @@ impl Gallery {
         if let Some(p) = path {
             util::reveal_in_file_manager(&p);
         }
+    }
+
+    /// Show an image in a window of its own
+    pub fn handle_open_in_preview_window(
+        &mut self,
+        action: &actions::OpenInPreviewWindow,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let id = match action {
+            actions::OpenInPreviewWindow::Current => self
+                .lightbox_image_id()
+                .or_else(|| self.selected_images.first())
+                .cloned(),
+            actions::OpenInPreviewWindow::Path(path) => Some(ImageId::new(path.clone())),
+        };
+        let Some(id) = id else {
+            return;
+        };
+
+        let dimensions = self.get_image_entry(&id).and_then(|entry| entry.dimensions);
+        let thumb = self.peek_thumb_path(&id);
+        let options = PreviewWindow::options(id.path(), dimensions, cx);
+        let path = id.clone_path();
+
+        gpui_kit::open_window(options, cx, move |window, cx| {
+            PreviewWindow::view(path, thumb, dimensions, window, cx)
+        })
+        .detach_and_log_err(cx);
     }
 
     /// Jump to an image on the gallery page, expanding its group and scrolling to its row

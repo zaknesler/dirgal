@@ -1,4 +1,4 @@
-use crate::ui::{CONTEXT_GALLERY, CONTEXT_GALLERY_UNFOCUSED, actions};
+use crate::ui::{CONTEXT_GALLERY, CONTEXT_GALLERY_UNFOCUSED, CONTEXT_PREVIEW, actions};
 use gpui_kit::gpui::{Action, App, KeyBinding, actions};
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -15,6 +15,7 @@ actions!([
     CollapseAll,
     OpenLightbox,
     CloseLightbox,
+    ClosePreview,
     ToggleView,
     ToggleThumbnailFit,
     ZoomIn,
@@ -58,6 +59,12 @@ pub enum DeleteFile {
 
 #[derive(Clone, PartialEq, Eq, Action, Deserialize, JsonSchema)]
 pub enum OpenInFinder {
+    Current,
+    Path(PathBuf),
+}
+
+#[derive(Clone, PartialEq, Eq, Action, Deserialize, JsonSchema)]
+pub enum OpenInPreviewWindow {
     Current,
     Path(PathBuf),
 }
@@ -128,6 +135,17 @@ pub fn register_actions(cx: &mut App) {
         (secondary!("9"), actions::ApplyPreset(9)),
     );
 
+    // Preview window
+    bind_keys!(
+        Some(CONTEXT_PREVIEW),
+        ("escape", actions::ClosePreview),
+        (secondary!("w"), actions::ClosePreview),
+        ("[", actions::ZoomOut),
+        ("]", actions::ZoomIn),
+        ("0", actions::ZoomReset),
+        ("1", actions::ZoomFill),
+    );
+
     // Gallery (unfocused)
     bind_keys!(
         Some(CONTEXT_GALLERY_UNFOCUSED),
@@ -147,6 +165,7 @@ pub fn register_actions(cx: &mut App) {
         ("pagedown", actions::JumpToBottom),
         ("space", actions::OpenLightbox),
         ("enter", actions::OpenLightbox),
+        ("shift-enter", actions::OpenInPreviewWindow::Current),
         ("backspace", actions::TrashFile::Current),
         (secondary!("backspace"), actions::DeleteFile::Current),
         ("v", actions::ToggleView),
