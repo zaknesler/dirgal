@@ -4,6 +4,7 @@ use crate::core::{
     store::Store,
     util,
 };
+use crate::ui::viewer::ImageViewer;
 use crate::ui::{model::*, *};
 use gpui_kit::component::{IndexPath, input::InputState, select::SelectState};
 use gpui_kit::gpui::{
@@ -736,8 +737,12 @@ impl Gallery {
     /// Show the lightbox with the given image and stop generating thumbnails
     fn open_lightbox(&mut self, id: &ImageId, cx: &mut Context<Self>) {
         let dimensions = self.get_image_entry(id).and_then(|entry| entry.dimensions);
+        let path = id.clone_path();
 
-        self.lightbox = Some(Lightbox::new(id.clone(), dimensions));
+        self.lightbox = Some(Lightbox {
+            image_id: id.clone(),
+            viewer: cx.new(|_| ImageViewer::new(path, dimensions)),
+        });
         self.cancel_pending_thumbs();
         cx.notify();
     }

@@ -3,6 +3,7 @@ pub mod cache;
 pub mod gallery;
 pub mod model;
 pub mod state;
+pub mod viewer;
 pub mod window;
 
 pub const CONTEXT_GALLERY: &str = "gallery";
