@@ -19,7 +19,11 @@ use gpui_kit::component::{
     select::{SelectEvent, SelectState},
 };
 use gpui_kit::gpui::{Context, Entity, Window};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+fn file_noun(count: usize) -> &'static str {
+    if count == 1 { "file" } else { "files" }
+}
 
 impl Gallery {
     /// React to a sort-field selection from the dropdown
@@ -348,17 +352,26 @@ impl Gallery {
     pub fn handle_trash_file(
         &mut self,
         action: &actions::TrashFile,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let paths = match action {
             actions::TrashFile::Current => self.current_image_paths(),
             actions::TrashFile::Path(path) => vec![path.clone()],
         };
-
-        if !paths.is_empty() {
-            self.trash_files(&paths, cx);
+        if paths.is_empty() {
+            return;
         }
+
+        let count = paths.len();
+        Self::confirm_then(
+            format!("Move {count} {} to the trash?", file_noun(count)),
+            "The files can be restored from the trash.",
+            paths,
+            Self::trash_files,
+            window,
+            cx,
+        );
     }
 
     pub fn handle_delete_file(
@@ -376,22 +389,36 @@ impl Gallery {
         }
 
         let count = paths.len();
+        Self::confirm_then(
+            format!("Permanently delete {count} {}?", file_noun(count)),
+            "Are you sure you want to permanently delete? This action cannot be undone.",
+            paths,
+            Self::delete_files,
+            window,
+            cx,
+        );
+    }
+
+    /// Ask for confirmation, then run `action` on the paths
+    fn confirm_then(
+        title: String,
+        description: &'static str,
+        paths: Vec<PathBuf>,
+        action: fn(&mut Self, &[PathBuf], &mut Context<Self>),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let gallery = cx.entity().downgrade();
         window.open_alert_dialog(cx, move |alert, _, _| {
             let gallery = gallery.clone();
             let paths = paths.clone();
             alert
-                .title(format!(
-                    "Permanently delete {count} {}?",
-                    if count == 1 { "file" } else { "files" }
-                ))
-                .description(
-                    "Are you sure you want to permanently delete? This action cannot be undone.",
-                )
+                .title(title.clone())
+                .description(description)
                 .show_cancel(true)
                 .on_ok(move |_, _, cx| {
                     gallery
-                        .update(cx, |gallery, cx| gallery.delete_files(&paths, cx))
+                        .update(cx, |gallery, cx| action(gallery, &paths, cx))
                         .ok();
                     true
                 })

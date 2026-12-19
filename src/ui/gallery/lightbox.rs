@@ -202,7 +202,7 @@ impl Gallery {
         let is_bookmarked = self.get_bookmark_index(&entry.content_hash).is_some();
         let content_hash = entry.content_hash;
         let path = entry.id.to_path_buf();
-        let trash_path = path.clone();
+
         let actions = || {
             h_flex()
                 .flex_none()
@@ -239,7 +239,7 @@ impl Gallery {
                             if event.modifiers().secondary(cx) {
                                 this.handle_delete_file(&actions::DeleteFile::Current, window, cx);
                             } else {
-                                this.delete_files(&[trash_path.to_owned()], cx);
+                                this.handle_trash_file(&actions::TrashFile::Current, window, cx);
                             }
                         })),
                 )
