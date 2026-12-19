@@ -1,6 +1,6 @@
 use crate::assets::IconAsset;
 use crate::core::{
-    image::{ImageId, format_bytes},
+    image::{ImageEntry, ImageId, format_bytes},
     path::label_for,
     util,
 };
@@ -59,9 +59,12 @@ impl Gallery {
     }
 
     /// Render the full-size image with nav arrows, the thumbnail will render beneath while it loads
-    fn render_lightbox_content(&self, id: &ImageId, cx: &mut Context<Self>) -> impl IntoElement {
-        let entry = self.get_image_entry(id).expect("image should exist");
-
+    fn render_lightbox_content(
+        &self,
+        lightbox: &Lightbox,
+        entry: &ImageEntry,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let thumb = match self.thumbs.get(&entry.content_hash) {
             Some(ThumbState::Ready(p)) if p.as_ref() != entry.id.path() => Some(p.clone()),
             _ => None,
@@ -73,12 +76,7 @@ impl Gallery {
             page: self.page,
         };
 
-        let viewer = self
-            .lightbox
-            .as_ref()
-            .expect("lightbox should be open")
-            .viewer
-            .clone();
+        let viewer = lightbox.viewer.clone();
         viewer.update(cx, |viewer, _| {
             viewer.set_thumb(thumb);
             viewer.set_menu(Some(menu));
@@ -123,7 +121,12 @@ impl Gallery {
     }
 
     /// Render the fullscreen lightbox overlay with backdrop and info bar
-    pub fn render_lightbox(&self, id: &ImageId, cx: &mut Context<Self>) -> impl IntoElement {
+    pub fn render_lightbox(
+        &self,
+        lightbox: &Lightbox,
+        entry: &ImageEntry,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         v_flex()
             .image_cache(super::cache::simple_lru_cache(
                 super::CONTEXT_LIGHTBOX,
@@ -142,16 +145,14 @@ impl Gallery {
                 this.close_lightbox(cx);
             }))
             .cursor_default()
-            .child(self.render_lightbox_content(id, cx))
-            .child(self.render_info_bar(id, cx))
+            .child(self.render_lightbox_content(lightbox, entry, cx))
+            .child(self.render_info_bar(entry, cx))
     }
 
     /// Render the lightbox footer with position, name, size, and bookmark toggle
-    fn render_info_bar(&self, id: &ImageId, cx: &mut Context<Self>) -> impl IntoElement {
-        let entry = self.get_image_entry(id).expect("image should exist");
-
+    fn render_info_bar(&self, entry: &ImageEntry, cx: &mut Context<Self>) -> impl IntoElement {
         let position = self
-            .get_display_position(id, cx)
+            .get_display_position(&entry.id, cx)
             .map(|p| p + 1)
             .unwrap_or(0);
         let counter = format!(

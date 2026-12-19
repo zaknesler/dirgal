@@ -390,9 +390,13 @@ impl Render for Gallery {
                     }
                 }
             })
-            .when_some(self.lightbox_image_id().cloned(), |el, id| {
-                el.child(self.render_lightbox(&id, cx))
-            })
+            .when_some(
+                self.lightbox.as_ref().and_then(|lightbox| {
+                    let entry = self.get_image_entry(&lightbox.image_id)?;
+                    Some((lightbox, entry))
+                }),
+                |el, (lightbox, entry)| el.child(self.render_lightbox(lightbox, entry, cx)),
+            )
             .child(self.render_floating_actions(cx))
     }
 }

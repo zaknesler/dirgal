@@ -513,15 +513,29 @@ impl Gallery {
     /// Clear the library, reload from the scanner in current state, and refresh the UI
     fn reload_from_state(&mut self, cx: &mut Context<Self>) {
         self.rebuild_library_from_state(cx);
+        self.prune_removed_images(&HashSet::new());
         self.reflow(cx);
     }
 
     /// Remove source paths from scanner state, then rebuild state/index
     fn remove_paths_from_library(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) {
+        // Remember the open image's slot so the lightbox can move to a neighbor if it is removed
+        let lightbox_position = self
+            .lightbox_image_id()
+            .and_then(|id| self.get_visible_position(id));
+
         let removed_ids = self.remove_paths_from_scanner(paths, cx);
         self.rebuild_library_from_state(cx);
         self.prune_removed_images(&removed_ids);
         self.reflow(cx);
+
+        if let Some(position) = lightbox_position
+            && self.lightbox.is_none()
+            && let Some(last) = self.filtered_images.len().checked_sub(1)
+        {
+            let next = self.filtered_images[position.min(last)].clone();
+            self.open_lightbox(&next, cx);
+        }
     }
 
     /// Remove source paths from scanner state and return their image IDs
@@ -530,8 +544,11 @@ impl Gallery {
         paths: &[PathBuf],
         cx: &mut Context<Self>,
     ) -> HashSet<ImageId> {
-        self.state
-            .update(cx, |state, _| state.scanner.remove_paths(paths))
+        self.state.update(cx, |state, cx| {
+            let removed = state.scanner.remove_paths(paths);
+            cx.notify();
+            removed
+        })
     }
 
     /// Clear transient UI state associated with removed or no longer loaded images

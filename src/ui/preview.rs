@@ -1,6 +1,7 @@
 use crate::ui::{
     CONTEXT_PREVIEW,
     actions::{self, ClosePreview},
+    state::SharedAppState,
     viewer::ImageViewer,
 };
 use gpui_kit::component::{ActiveTheme, v_flex};
@@ -14,8 +15,8 @@ use std::sync::Arc;
 const MIN_SIZE: f32 = 240.;
 const MAX_WINDOW_PERCENT: f32 = 0.8;
 
-/// A window showing a single image
 pub struct PreviewWindow {
+    path: Arc<Path>,
     viewer: Entity<ImageViewer>,
     focus_handle: FocusHandle,
 }
@@ -28,17 +29,27 @@ impl PreviewWindow {
         window: &mut Window,
         cx: &mut App,
     ) -> Entity<Self> {
-        cx.new(|cx| {
+        cx.new(|cx: &mut Context<Self>| {
             let focus_handle = cx.focus_handle();
             window.focus(&focus_handle, cx);
 
+            // Close when the file is removed, either by the gallery or found missing by a refresh
+            let state = SharedAppState::from_app(cx).entity().clone();
+            cx.observe_in(&state, window, |this, _, window, _| {
+                if !this.path.exists() {
+                    window.remove_window();
+                }
+            })
+            .detach();
+
             let viewer = cx.new(|_| {
-                let mut viewer = ImageViewer::new(path, dimensions);
+                let mut viewer = ImageViewer::new(path.clone(), dimensions);
                 viewer.set_thumb(thumb);
                 viewer
             });
 
             Self {
+                path,
                 viewer,
                 focus_handle,
             }
