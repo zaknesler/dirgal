@@ -546,7 +546,7 @@ impl Gallery {
     ) -> HashSet<ImageId> {
         self.state.update(cx, |state, cx| {
             let removed = state.scanner.remove_paths(paths);
-            cx.notify();
+            cx.emit(());
             removed
         })
     }
@@ -610,6 +610,7 @@ impl Gallery {
                     // Assume the scan has results and update the state
                     state.update(cx, |state, cx| {
                         state.scanner = scanner;
+                        cx.emit(());
                         cx.notify();
                     });
 

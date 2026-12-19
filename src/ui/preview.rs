@@ -35,7 +35,7 @@ impl PreviewWindow {
 
             // Close when the file is removed, either by the gallery or found missing by a refresh
             let state = SharedAppState::from_app(cx).entity().clone();
-            cx.observe_in(&state, window, |this, _, window, _| {
+            cx.subscribe_in(&state, window, |this, _, _: &(), window, _| {
                 if !this.path.exists() {
                     window.remove_window();
                 }
