@@ -56,9 +56,7 @@ Some of these are completely out-of-scope and unrealistic, but would be nice to 
 
 - Copy and rename
 - More keyboard navigation
-- `--no-cache` to... bypass the cache of course
 - Improved duplicate detection/experience (it currently hides duplicate images from the main view)
-- Save the hash cache periodically during a scan, not just at the end, so a big scan over a slow drive (like my really slow NAS) doesn't lose all its progress if interrupted
 - Watch mode?
 - Image tagging?
 - RAW images?
