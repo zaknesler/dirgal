@@ -109,7 +109,9 @@ impl Render for GridView {
                     "grid",
                     row_count,
                     cx.processor(move |view, range: Range<usize>, _, cx| {
-                        let gallery = view.gallery.upgrade().expect("gallery should exist");
+                        let Some(gallery) = view.gallery.upgrade() else {
+                            return Vec::new();
+                        };
 
                         // Keep track of which rows are visible (mainly for thumbnail queue)
                         if view.set_visible_rows(range.clone()) {

@@ -75,9 +75,9 @@ impl ImageTile {
     ) -> AnyElement {
         let size = px(tile_size);
         let gallery_state = gallery.read(cx);
-        let entry = gallery_state
-            .get_image_entry(id)
-            .expect("image should exist");
+        let Some(entry) = gallery_state.get_image_entry(id) else {
+            return div().into_any_element();
+        };
         let content_hash = entry.content_hash;
         let is_bookmarked = gallery_state.library.bookmarks.contains(&content_hash);
         let is_selected = gallery_state.selected_images.contains(id);

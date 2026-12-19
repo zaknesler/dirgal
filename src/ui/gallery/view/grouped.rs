@@ -338,7 +338,9 @@ impl GroupedView {
         let Some(row) = self.row(index) else {
             return div().into_any_element();
         };
-        let gallery = self.gallery.upgrade().expect("gallery should exist");
+        let Some(gallery) = self.gallery.upgrade() else {
+            return div().into_any_element();
+        };
 
         match row {
             Row::Header(group_hash) => self.render_header(&gallery, group_hash, cx),
@@ -353,7 +355,9 @@ impl GroupedView {
         group_hash: GroupHash,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let group = self.group(group_hash).expect("group should exist");
+        let Some(group) = self.group(group_hash) else {
+            return div().into_any_element();
+        };
         let segments = group_segments(&gallery.read(cx).library.roots, &group.path);
         let count = group.range.len();
         let is_collapsed = self.is_collapsed(group_hash);

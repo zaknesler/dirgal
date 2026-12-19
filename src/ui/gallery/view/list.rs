@@ -80,7 +80,9 @@ impl Render for ListView {
                     "list",
                     image_count,
                     cx.processor(move |view, range: Range<usize>, _, cx| {
-                        let gallery = view.gallery.upgrade().expect("gallery should exist");
+                        let Some(gallery) = view.gallery.upgrade() else {
+                            return Vec::new();
+                        };
 
                         if view.set_visible_range(range.clone()) {
                             cx.notify();
@@ -91,10 +93,7 @@ impl Render for ListView {
                         let mut items = Vec::new();
                         for (index, id) in range.zip(image_ids) {
                             let gallery_state = gallery.read(cx);
-                            let image = gallery_state
-                                .get_image_entry(&id)
-                                .expect("image should exist");
-                            let path = image.id.path().to_path_buf();
+                            let path = id.path().to_path_buf();
                             let thumb = super::thumbnail::Thumbnail::render(gallery_state, &id);
                             let click_id = id.clone();
                             let open_id = id.clone();
