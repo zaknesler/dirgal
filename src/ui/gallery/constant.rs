@@ -11,8 +11,6 @@ pub const GRID_TILE_MIN: f32 = 200.0;
 pub const GRID_GAP: f32 = 6.0;
 /// Horizontal padding on either side of the grid
 pub const GRID_OUTER_MARGIN: f32 = 16.0;
-/// Extra vertical space (pixels) above and below the viewport whose thumbnails are eagerly queued
-pub const GRID_OVERDRAW: f32 = 600.0;
 
 // Max images retained in the cache
 pub const GRID_CACHE_ITEMS: usize = 300;

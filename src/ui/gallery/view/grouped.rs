@@ -10,8 +10,7 @@ use crate::{
     ui::gallery::{
         Gallery,
         constant::{
-            GRID_GAP, GRID_HEADER_HEIGHT, GRID_OUTER_MARGIN, GRID_OVERDRAW, GRID_TILE_MIN,
-            MAX_COLS, MIN_COLS,
+            GRID_GAP, GRID_HEADER_HEIGHT, GRID_OUTER_MARGIN, GRID_TILE_MIN, MAX_COLS, MIN_COLS,
         },
         library::Library,
     },
@@ -26,10 +25,11 @@ use gpui_kit::component::{
     v_virtual_list,
 };
 use gpui_kit::gpui::{
-    AnyElement, Context, Entity, EventEmitter, ListAlignment, ListOffset, ListState, Pixels,
-    Render, WeakEntity, Window, div, prelude::*, px,
+    AnyElement, Context, Entity, EventEmitter, Pixels, Render, ScrollStrategy, WeakEntity, Window,
+    div, prelude::*, px,
 };
 use std::{
+    cell::Cell,
     collections::HashSet,
     ops::Range,
     path::{Path, PathBuf},
@@ -75,10 +75,11 @@ pub struct GroupedView {
     groups: Vec<Group>,
     mode: GroupMode,
     collapsed_groups: HashSet<GroupHash>,
-    list_state: ListState,
     tile_size: f32,
     columns: usize,
     column_override: Option<usize>,
+    /// Image last reached with up/down, and the column to stay in
+    vertical_column: Cell<Option<(usize, usize)>>,
 
     scroll_handle: VirtualListScrollHandle,
     visible_rows: Range<usize>,
@@ -98,10 +99,10 @@ impl GroupedView {
             groups: Vec::new(),
             mode: GroupMode::Directory,
             collapsed_groups: HashSet::new(),
-            list_state: ListState::new(0, ListAlignment::Top, px(GRID_OVERDRAW)).measure_all(),
             tile_size: GRID_TILE_MIN,
             columns: 1,
             column_override: None,
+            vertical_column: Cell::new(None),
             scroll_handle: VirtualListScrollHandle::new(),
             visible_rows: 0..0,
         }
@@ -295,7 +296,8 @@ impl GroupedView {
 
     /// Rebuild visible headers and tile rows
     fn rebuild_rows(&mut self) {
-        let old_rows = std::mem::take(&mut self.rows);
+        self.rows.clear();
+        self.vertical_column.take();
 
         for group in &self.groups {
             self.rows.push(Row::Header(group.hash));
@@ -307,21 +309,6 @@ impl GroupedView {
                 ));
             }
         }
-
-        let unchanged_head = std::iter::zip(&old_rows, &self.rows)
-            .take_while(|(a, b)| a == b)
-            .count();
-        let unchanged_tail = std::iter::zip(
-            old_rows[unchanged_head..].iter().rev(),
-            self.rows[unchanged_head..].iter().rev(),
-        )
-        .take_while(|(a, b)| a == b)
-        .count();
-
-        self.list_state.splice(
-            unchanged_head..old_rows.len() - unchanged_tail,
-            self.rows.len() - unchanged_head - unchanged_tail,
-        );
     }
 
     /// Return image indices from expanded groups
@@ -331,6 +318,34 @@ impl GroupedView {
             .filter(|group| !self.collapsed_groups.contains(&group.hash))
             .flat_map(|group| self.ordered_indices[group.range.clone()].iter().copied())
             .collect()
+    }
+
+    /// Return the image index in the same column of the row above or below
+    fn vertical_neighbor(&self, index: usize, direction: Direction) -> Option<usize> {
+        let position = self.ordered_indices.iter().position(|i| *i == index)?;
+        let tiles = self
+            .rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Header(_) => None,
+                Row::Tiles(range) => Some(range),
+            })
+            .collect::<Vec<_>>();
+
+        let row = tiles.iter().position(|range| range.contains(&position))?;
+        let column = match self.vertical_column.get() {
+            Some((last, column)) if last == index => column,
+            _ => position - tiles[row].start,
+        };
+        let next = match direction {
+            Direction::Up => tiles[row.saturating_sub(1)],
+            _ => tiles[(row + 1).min(tiles.len() - 1)],
+        };
+
+        let next = self.ordered_indices[(next.start + column).min(next.end - 1)];
+        self.vertical_column.set(Some((next, column)));
+
+        Some(next)
     }
 
     /// Render one grouped row
@@ -516,8 +531,10 @@ impl GalleryView for GroupedView {
         let delta = match direction {
             Direction::Left => -1,
             Direction::Right => 1,
-            Direction::Up => -(self.columns as isize),
-            Direction::Down => self.columns as isize,
+            Direction::Up | Direction::Down => {
+                let next = self.vertical_neighbor(visible[current], direction)?;
+                return Some(image_ids[next].clone());
+            }
         };
         let next = (current as isize + delta).clamp(0, visible.len() as isize - 1) as usize;
 
@@ -543,18 +560,13 @@ impl GalleryView for GroupedView {
 
     /// Scroll the grouped list to a target
     fn scroll_to(&mut self, image_ids: &[ImageId], target: ScrollTarget) -> bool {
-        match target {
-            ScrollTarget::Start => {
-                self.list_state.scroll_to(ListOffset {
-                    item_ix: 0,
-                    offset_in_item: px(0.0),
-                });
-                true
-            }
-            ScrollTarget::End => {
-                self.list_state.scroll_to_end();
-                true
-            }
+        if self.rows.is_empty() {
+            return false;
+        }
+
+        let (row, strategy) = match target {
+            ScrollTarget::Start => (0, ScrollStrategy::Top),
+            ScrollTarget::End => (self.rows.len() - 1, ScrollStrategy::Bottom),
             ScrollTarget::Image(id) => {
                 let Some(position) = self.image_position(image_ids, &id) else {
                     return false;
@@ -565,13 +577,12 @@ impl GalleryView for GroupedView {
                 }) else {
                     return false;
                 };
-                self.list_state.scroll_to(ListOffset {
-                    item_ix: row,
-                    offset_in_item: px(0.0),
-                });
-                true
+                (row, ScrollStrategy::Nearest)
             }
-        }
+        };
+
+        self.scroll_handle.scroll_to_item(row, strategy);
+        true
     }
 
     /// Return the first image in an expanded group

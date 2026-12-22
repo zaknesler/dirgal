@@ -41,9 +41,6 @@ dirgal ~/Downloads ~/Pictures
 
 - Error/warning notifications (toasts or something)
   - Make utils return results, and handle all the error popups/tracing logs in the gallery
-- Arrow navigating up/down in grouped view:
-  - does not scroll page
-  - does not stay in the same column in groups with different sizes
 - Stats (e.g. number of images, duplicate count, total size, num folders, etc.)
 - Metadata info (including EXIF data)
 
