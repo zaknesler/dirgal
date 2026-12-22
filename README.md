@@ -46,9 +46,6 @@ dirgal ~/Downloads ~/Pictures
   - does not stay in the same column in groups with different sizes
 - Stats (e.g. number of images, duplicate count, total size, num folders, etc.)
 - Metadata info (including EXIF data)
-- Ensure GIFs don't crash
-  - switching between GIFs can crash if the currently-playing GIF is on a frame that is beyond the frame count of the next GIF file
-  - (not sure what I can do about this...)
 
 ### Ideas
 
