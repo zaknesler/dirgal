@@ -31,7 +31,7 @@ impl Gallery {
                 this.set_page(page, cx);
             }))
             .children(Page::ALL.iter().map(|(_, name, icon)| {
-                Tab::new().px_2().child(
+                Tab::new().px_2().min_h(px(48.)).child(
                     h_flex()
                         .gap_2()
                         .child(
@@ -42,9 +42,104 @@ impl Gallery {
                         .child(*name),
                 )
             }))
+            .suffix(self.render_controls(cx))
     }
 
-    /// Render the toolbar with search input, image counts, and zoom controls
+    /// Render the zoom, fit, and sort controls
+    fn render_controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let sort_ascending = self.settings.sort().ascending;
+
+        h_flex()
+            .flex_none()
+            .items_center()
+            .gap_3()
+            .pr_2()
+            .child(
+                h_flex()
+                    .flex_none()
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        Button::new("grid-zoom-out")
+                            .ghost()
+                            .small()
+                            .size_8()
+                            .icon(IconAsset::Minus)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.zoom_view_out(cx);
+                            })),
+                    )
+                    .child(
+                        Button::new("grid-zoom-in")
+                            .ghost()
+                            .small()
+                            .size_8()
+                            .icon(IconAsset::Plus)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.zoom_view_in(cx);
+                            })),
+                    ),
+            )
+            .child(
+                ToggleGroup::new("thumbnail-fit-toggle")
+                    .segmented()
+                    .outline()
+                    .children(ThumbnailFit::ALL.iter().map(|(fit, _, icon)| {
+                        Toggle::new(*fit)
+                            .icon(*icon)
+                            .checked(self.settings.thumbnail_fit == *fit)
+                            .when(self.settings.thumbnail_fit == *fit, |el| {
+                                el.bg(cx.theme().switch)
+                            })
+                    }))
+                    .on_click(cx.listener(|this, checked: &Vec<bool>, window, cx| {
+                        cx.stop_propagation();
+
+                        // Treat as radio button
+                        let clicked = checked
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, checked)| **checked)
+                            .map(|(index, _)| ThumbnailFit::ALL[index].0)
+                            .find(|fit| *fit != this.settings.thumbnail_fit);
+
+                        if let Some(fit) = clicked {
+                            this.set_thumbnail_fit(fit, window, cx);
+                        }
+                    })),
+            )
+            .child(
+                h_flex()
+                    .flex_none()
+                    .items_center()
+                    .child(
+                        Button::new("sort-direction")
+                            .rounded_r_none()
+                            .border_r_0()
+                            .bg(cx.theme().background)
+                            .icon(if sort_ascending {
+                                IconAsset::SortAscending
+                            } else {
+                                IconAsset::SortDescending
+                            })
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                cx.stop_propagation();
+                                this.toggle_sort_direction(window, cx);
+                            })),
+                    )
+                    .child(
+                        div().w(px(175.)).child(
+                            Select::new(&self.sort_select)
+                                .rounded_l_none()
+                                .bg(cx.theme().background),
+                        ),
+                    ),
+            )
+    }
+
+    /// Render the search input, image counts, and view toggle
     fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let size = format_bytes(self.filtered_bytes);
         let count_label = match self.page {
@@ -67,59 +162,51 @@ impl Gallery {
             ),
         };
 
-        let search = || {
-            h_flex()
-                .flex_1()
-                .gap_2()
-                .items_center()
-                .w_full()
-                .child(
-                    Input::new(&self.input)
-                        .cleanable(true)
-                        .flex_1()
-                        .min_w_0()
-                        .max_w(px(400.))
-                        .when(self.page == Page::Duplicates, |input| {
-                            input.suffix(
-                                Button::new("match-duplicate-groups")
-                                    .ghost()
-                                    .xsmall()
-                                    .icon(IconAsset::Copy)
-                                    .tooltip("Show every related duplicate for a given search")
-                                    .selected(self.match_duplicate_groups)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        cx.stop_propagation();
-                                        this.toggle_match_duplicate_groups(cx);
-                                    })),
-                            )
-                        }),
-                )
-                .child(
-                    Button::new("refresh")
-                        .ghost()
-                        .icon(IconAsset::Refresh)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            cx.stop_propagation();
-                            this.refresh_library(cx);
-                        })),
-                )
-                .child(
-                    div()
-                        .flex_none()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(count_label),
-                )
-        };
-
-        let sort_ascending = self.settings.sort().ascending;
-
-        let controls = || {
-            h_flex()
-                .flex_none()
-                .items_center()
-                .gap_2()
-                .child(
+        h_flex()
+            .gap_2()
+            .px_4()
+            .py_3()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(
+                Input::new(&self.input)
+                    .cleanable(true)
+                    .flex_1()
+                    .min_w_0()
+                    .max_w(px(400.))
+                    .when(self.page == Page::Duplicates, |input| {
+                        input.suffix(
+                            Button::new("match-duplicate-groups")
+                                .ghost()
+                                .xsmall()
+                                .icon(IconAsset::Copy)
+                                .tooltip("Show every related duplicate for a given search")
+                                .selected(self.match_duplicate_groups)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    this.toggle_match_duplicate_groups(cx);
+                                })),
+                        )
+                    }),
+            )
+            .child(
+                Button::new("refresh")
+                    .ghost()
+                    .icon(IconAsset::Refresh)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.refresh_library(cx);
+                    })),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(count_label),
+            )
+            .child(
+                div().flex_none().ml_auto().child(
                     ToggleGroup::new("view-toggle")
                         .segmented()
                         .outline()
@@ -127,6 +214,7 @@ impl Gallery {
                             Toggle::new(*view)
                                 .icon(*icon)
                                 .checked(self.settings.view == *view)
+                                .when(self.settings.view == *view, |el| el.bg(cx.theme().switch))
                         }))
                         .on_click(cx.listener(|this, checked: &Vec<bool>, window, cx| {
                             cx.stop_propagation();
@@ -143,86 +231,8 @@ impl Gallery {
                                 this.set_view(view, window, cx);
                             }
                         })),
-                )
-                .child(
-                    ToggleGroup::new("thumbnail-fit-toggle")
-                        .segmented()
-                        .outline()
-                        .children(ThumbnailFit::ALL.iter().map(|(fit, _, icon)| {
-                            Toggle::new(*fit)
-                                .icon(*icon)
-                                .checked(self.settings.thumbnail_fit == *fit)
-                        }))
-                        .on_click(cx.listener(|this, checked: &Vec<bool>, window, cx| {
-                            cx.stop_propagation();
-
-                            // Treat as radio button
-                            let clicked = checked
-                                .iter()
-                                .enumerate()
-                                .filter(|(_, checked)| **checked)
-                                .map(|(index, _)| ThumbnailFit::ALL[index].0)
-                                .find(|fit| *fit != this.settings.thumbnail_fit);
-
-                            if let Some(fit) = clicked {
-                                this.set_thumbnail_fit(fit, window, cx);
-                            }
-                        })),
-                )
-                .child(
-                    h_flex()
-                        .flex_none()
-                        .items_center()
-                        .gap_1()
-                        .child(div().w(px(175.)).child(Select::new(&self.sort_select)))
-                        .child(
-                            Button::new("sort-direction")
-                                .ghost()
-                                .icon(if sort_ascending {
-                                    IconAsset::SortAscending
-                                } else {
-                                    IconAsset::SortDescending
-                                })
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    cx.stop_propagation();
-                                    this.toggle_sort_direction(window, cx);
-                                })),
-                        ),
-                )
-                .child(
-                    h_flex()
-                        .flex_none()
-                        .items_center()
-                        .gap_1()
-                        .child(
-                            Button::new("grid-zoom-out")
-                                .ghost()
-                                .icon(IconAsset::Minus)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    this.zoom_view_out(cx);
-                                })),
-                        )
-                        .child(
-                            Button::new("grid-zoom-in")
-                                .ghost()
-                                .icon(IconAsset::Plus)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    this.zoom_view_in(cx);
-                                })),
-                        ),
-                )
-        };
-
-        h_flex()
-            .gap_4()
-            .px_4()
-            .py_3()
-            .border_b_1()
-            .border_color(cx.theme().border)
-            .child(search())
-            .child(controls())
+                ),
+            )
     }
 
     fn render_floating_actions(&self, cx: &mut Context<Self>) -> impl IntoElement {
