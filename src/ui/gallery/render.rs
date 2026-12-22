@@ -46,19 +46,23 @@ impl Gallery {
 
     /// Render the toolbar with search input, image counts, and zoom controls
     fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let size = format_bytes(self.filtered_bytes);
         let count_label = match self.page {
             Page::Gallery if self.settings.view == View::Grouped => format!(
-                "{} images in {} folders",
+                "{} images in {} folders, {size}",
                 util::format_num(self.filtered_images.len()),
                 util::format_num(self.grouped_view.read(cx).group_count())
             ),
-            Page::Gallery => format!("{} images", util::format_num(self.filtered_images.len())),
+            Page::Gallery => format!(
+                "{} images, {size}",
+                util::format_num(self.filtered_images.len())
+            ),
             Page::Bookmarks => format!(
-                "{} bookmarked images",
+                "{} bookmarked images, {size}",
                 util::format_num(self.filtered_images.len())
             ),
             Page::Duplicates => format!(
-                "{} duplicate images",
+                "{} duplicate images, {size} extra",
                 util::format_num(self.filtered_images.len())
             ),
         };

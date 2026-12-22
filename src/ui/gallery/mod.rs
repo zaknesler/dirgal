@@ -44,6 +44,7 @@ pub struct Gallery {
     // Data
     library: Library,
     filtered_images: Vec<ImageId>,
+    filtered_bytes: u64,
     active_image: Option<ImageId>,
     selected_images: Vec<ImageId>,
     is_refreshing: bool,
@@ -139,6 +140,7 @@ impl Gallery {
             match_duplicate_groups: false,
             library: Library::empty(),
             filtered_images: Vec::new(),
+            filtered_bytes: 0,
             grid_view,
             grouped_view,
             list_view,
@@ -638,6 +640,7 @@ impl Gallery {
     fn reflow(&mut self, cx: &mut Context<Self>) {
         let query = self.input.read(cx).value();
         self.filtered_images = self.get_visible_image_ids(&query);
+        self.filtered_bytes = self.get_filtered_bytes();
 
         // Only regroup while the grouped view is shown
         self.grouped_dirty = true;
@@ -646,6 +649,18 @@ impl Gallery {
         }
 
         cx.notify();
+    }
+
+    /// Total size of the filtered images, counting only extra copies on the duplicates page
+    fn get_filtered_bytes(&self) -> u64 {
+        let mut seen = HashSet::new();
+
+        self.filtered_images
+            .iter()
+            .filter_map(|id| self.get_image_entry(id))
+            .filter(|entry| self.page != Page::Duplicates || !seen.insert(entry.content_hash))
+            .map(|entry| entry.bytes)
+            .sum()
     }
 
     /// Rebuild the grouped view from the filtered images if it is out of date
