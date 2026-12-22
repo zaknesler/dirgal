@@ -152,11 +152,10 @@ impl ImageTile {
         page: Page,
         src_path: &Path,
     ) -> gpui_kit::component::menu::PopupMenu {
-        menu.menu_with_icon_and_disabled(
+        menu.menu_with_icon(
             "Copy",
             IconAsset::ClipboardCopy,
             Box::new(actions::CopyImage::Path(src_path.to_path_buf())),
-            true,
         )
         .menu_with_icon(
             "Trash",

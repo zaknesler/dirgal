@@ -112,10 +112,7 @@ impl ImageEntry {
             return Ok(());
         }
 
-        let image = image::ImageReader::open(src)?
-            .with_guessed_format()?
-            .decode()?;
-        let image = apply_exif_orientation(image, orientation(src));
+        let image = decode_image(src)?;
 
         let image_already_small = image.width() <= THUMB_PX && image.height() <= THUMB_PX;
         let thumb = if image_already_small {
@@ -129,6 +126,23 @@ impl ImageEntry {
         fs::rename(&tmp, dst)?;
         Ok(())
     }
+}
+
+/// Decode an image the way it should be displayed
+fn decode_image(path: &Path) -> AppResult<image::DynamicImage> {
+    let image = image::ImageReader::open(path)?
+        .with_guessed_format()?
+        .decode()?;
+
+    Ok(apply_exif_orientation(image, orientation(path)))
+}
+
+/// Convert an image file to PNG bytes
+pub fn encode_png(path: &Path) -> AppResult<Vec<u8>> {
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    decode_image(path)?.write_to(&mut bytes, image::ImageFormat::Png)?;
+
+    Ok(bytes.into_inner())
 }
 
 /// Read an image's displayed pixel dimensions without decoding it

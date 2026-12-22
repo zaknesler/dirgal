@@ -156,6 +156,7 @@ pub fn register_actions(cx: &mut App) {
         (secondary!("up"), actions::JumpToTop),
         (secondary!("down"), actions::JumpToBottom),
         (secondary!("a"), actions::SelectAll),
+        (secondary!("c"), actions::CopyImage::Current),
         (secondary!("d"), actions::SelectAllButFirstInGroups),
         ("shift-up", actions::ModifySelection::Up),
         ("shift-down", actions::ModifySelection::Down),

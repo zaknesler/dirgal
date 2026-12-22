@@ -344,11 +344,18 @@ impl Gallery {
 
     pub fn handle_copy_image(
         &mut self,
-        _: &actions::CopyImage,
+        action: &actions::CopyImage,
         _: &mut Window,
-        _: &mut Context<Self>,
+        cx: &mut Context<Self>,
     ) {
-        unimplemented!()
+        let path = match action {
+            actions::CopyImage::Current => self.current_image_paths().pop(),
+            actions::CopyImage::Path(path) => Some(path.clone()),
+        };
+
+        if let Some(path) = path {
+            self.copy_image_to_clipboard(path, cx);
+        }
     }
 
     pub fn handle_trash_file(
