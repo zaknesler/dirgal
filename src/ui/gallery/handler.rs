@@ -159,13 +159,15 @@ impl Gallery {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let filtered = self.filtered_images.clone();
+        let images = self
+            .current_view(cx)
+            .selectable_images(&self.filtered_images);
 
         // TODO: combine selection logic somewhere?
-        if filtered.len() == self.selected_images.len() {
+        if images.len() == self.selected_images.len() {
             self.clear_selection(cx);
         } else {
-            self.selected_images = filtered;
+            self.selected_images = images;
             cx.notify();
         }
     }
