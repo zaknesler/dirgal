@@ -143,6 +143,8 @@ impl Gallery {
                             .rounded_l_none()
                             .border_l_0()
                             .bg(cx.theme().background)
+                            .small()
+                            .size_8()
                             .icon(if sort_ascending {
                                 IconAsset::SortAscending
                             } else {
