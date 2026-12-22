@@ -1,5 +1,8 @@
 use crate::ui::{gallery::Gallery, model::*, *};
-use crate::{assets::IconAsset, core::util};
+use crate::{
+    assets::IconAsset,
+    core::{image::format_bytes, util},
+};
 use gpui_kit::component::{
     ActiveTheme, Icon, Selectable as _, Sizable as _,
     button::{Button, ButtonVariants as _, Toggle, ToggleGroup, ToggleVariants},
@@ -228,9 +231,15 @@ impl Gallery {
         };
         let selection_label = format!(
             "{} {} selected",
-            num_selected,
+            util::format_num(num_selected),
             if num_selected == 1 { "image" } else { "images" }
         );
+        let selected_bytes = self
+            .selected_images
+            .iter()
+            .filter_map(|id| self.get_image_entry(id))
+            .map(|entry| entry.bytes)
+            .sum();
 
         h_flex()
             .when(should_hide, |el| el.hidden())
@@ -245,7 +254,7 @@ impl Gallery {
                     .occlude()
                     .shadow_2xl()
                     .min_w_0()
-                    .max_w(px(350.))
+                    .max_w(px(420.))
                     .w_full()
                     .items_center()
                     .overflow_hidden()
@@ -262,7 +271,17 @@ impl Gallery {
                     .text_color(cx.theme().foreground)
                     .cursor_default()
                     .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
-                    .child(selection_label)
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .whitespace_nowrap()
+                            .child(selection_label)
+                            .child(
+                                div()
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(format_bytes(selected_bytes)),
+                            ),
+                    )
                     .child(
                         h_flex()
                             .flex_none()
