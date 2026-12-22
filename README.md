@@ -41,15 +41,14 @@ dirgal ~/Downloads ~/Pictures
 
 - Error/warning notifications (toasts or something)
   - Make utils return results, and handle all the error popups/tracing logs in the gallery
-- Copy and rename
-- Metadata info (including EXIF data)
 
 ### Ideas
 
 Some of these are completely out-of-scope and unrealistic, but would be nice to have:
 
-- Tags?
-- Watch mode?
-- RAW images? (just the embedded preview)
-- perceptual/similar image detection?
-- Batch renaming?
+- Tags
+- Watch mode
+- Metadata info (including EXIF data)
+- RAW images (just the embedded preview)
+- Perceptual/similar image detection
+- Renaming (single and batch?)
