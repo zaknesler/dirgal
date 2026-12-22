@@ -392,6 +392,7 @@ impl GroupedView {
             }))
             .child(
                 Button::new(("chevron", group_hash.0))
+                    .tooltip(if is_collapsed { "Expand" } else { "Collapse" })
                     .ghost()
                     .small()
                     .icon(if is_collapsed {

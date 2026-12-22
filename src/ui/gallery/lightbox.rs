@@ -84,6 +84,7 @@ impl Gallery {
 
         let prev_button = |cx: &mut Context<'_, Self>| {
             Button::new("prev-arrow")
+                .tooltip("Previous image")
                 .ghost()
                 .large()
                 .w(px(56.))
@@ -97,6 +98,7 @@ impl Gallery {
 
         let next_button = |cx: &mut Context<'_, Self>| {
             Button::new("next-arrow")
+                .tooltip("Next image")
                 .ghost()
                 .large()
                 .w(px(56.))
@@ -210,6 +212,7 @@ impl Gallery {
                 .text_color(cx.theme().muted_foreground)
                 .child(
                     Button::new("copy-path")
+                        .tooltip("Copy path")
                         .ghost()
                         .icon(IconAsset::Copy)
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -219,6 +222,11 @@ impl Gallery {
                 )
                 .child(
                     Button::new("bookmark")
+                        .tooltip(if is_bookmarked {
+                            "Remove bookmark"
+                        } else {
+                            "Bookmark"
+                        })
                         .ghost()
                         .icon(if is_bookmarked {
                             IconAsset::BookmarkOff
@@ -232,6 +240,7 @@ impl Gallery {
                 )
                 .child(
                     Button::new("trash")
+                        .tooltip("Move to trash")
                         .ghost()
                         .icon(IconAsset::Trash)
                         .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {

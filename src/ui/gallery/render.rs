@@ -10,6 +10,7 @@ use gpui_kit::component::{
     input::Input,
     select::Select,
     tab::{Tab, TabBar},
+    tooltip::Tooltip,
     v_flex,
 };
 use gpui_kit::gpui::{
@@ -58,10 +59,12 @@ impl Gallery {
                 h_flex()
                     .flex_none()
                     .items_center()
-                    .gap_1()
                     .child(
                         Button::new("grid-zoom-out")
-                            .ghost()
+                            .tooltip("Smaller thumbnails")
+                            .rounded_r_none()
+                            .bg(cx.theme().background)
+                            .border_color(cx.theme().border)
                             .small()
                             .size_8()
                             .icon(IconAsset::Minus)
@@ -72,7 +75,11 @@ impl Gallery {
                     )
                     .child(
                         Button::new("grid-zoom-in")
-                            .ghost()
+                            .tooltip("Larger thumbnails")
+                            .rounded_l_none()
+                            .border_l_0()
+                            .bg(cx.theme().background)
+                            .border_color(cx.theme().border)
                             .small()
                             .size_8()
                             .icon(IconAsset::Plus)
@@ -86,8 +93,9 @@ impl Gallery {
                 ToggleGroup::new("thumbnail-fit-toggle")
                     .segmented()
                     .outline()
-                    .children(ThumbnailFit::ALL.iter().map(|(fit, _, icon)| {
+                    .children(ThumbnailFit::ALL.iter().map(|(fit, name, icon)| {
                         Toggle::new(*fit)
+                            .tooltip(*name)
                             .icon(*icon)
                             .checked(self.settings.thumbnail_fit == *fit)
                             .when(self.settings.thumbnail_fit == *fit, |el| {
@@ -115,9 +123,25 @@ impl Gallery {
                     .flex_none()
                     .items_center()
                     .child(
+                        div()
+                            .id("sort-select")
+                            .tooltip(|window, cx| Tooltip::new("Sort by").build(window, cx))
+                            .w(px(175.))
+                            .child(
+                                Select::new(&self.sort_select)
+                                    .rounded_r_none()
+                                    .bg(cx.theme().background),
+                            ),
+                    )
+                    .child(
                         Button::new("sort-direction")
-                            .rounded_r_none()
-                            .border_r_0()
+                            .tooltip(if sort_ascending {
+                                "Sorted ascending"
+                            } else {
+                                "Sorted descending"
+                            })
+                            .rounded_l_none()
+                            .border_l_0()
                             .bg(cx.theme().background)
                             .icon(if sort_ascending {
                                 IconAsset::SortAscending
@@ -128,13 +152,6 @@ impl Gallery {
                                 cx.stop_propagation();
                                 this.toggle_sort_direction(window, cx);
                             })),
-                    )
-                    .child(
-                        div().w(px(175.)).child(
-                            Select::new(&self.sort_select)
-                                .rounded_l_none()
-                                .bg(cx.theme().background),
-                        ),
                     ),
             )
     }
@@ -191,6 +208,7 @@ impl Gallery {
             )
             .child(
                 Button::new("refresh")
+                    .tooltip("Refresh")
                     .ghost()
                     .icon(IconAsset::Refresh)
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -210,8 +228,9 @@ impl Gallery {
                     ToggleGroup::new("view-toggle")
                         .segmented()
                         .outline()
-                        .children(View::ALL.iter().map(|(view, _, icon)| {
+                        .children(View::ALL.iter().map(|(view, name, icon)| {
                             Toggle::new(*view)
+                                .tooltip(format!("{name} view"))
                                 .icon(*icon)
                                 .checked(self.settings.view == *view)
                                 .when(self.settings.view == *view, |el| el.bg(cx.theme().switch))
@@ -302,6 +321,11 @@ impl Gallery {
                             .gap_1()
                             .child(
                                 Button::new("bulk-copy-path")
+                                    .tooltip(if num_selected == 1 {
+                                        "Copy path"
+                                    } else {
+                                        "Copy paths"
+                                    })
                                     .ghost()
                                     .icon(IconAsset::Copy)
                                     .on_click(cx.listener(|this, _, _, cx| {
@@ -311,6 +335,11 @@ impl Gallery {
                             )
                             .child(
                                 Button::new("bulk-bookmark")
+                                    .tooltip(if all_bookmarked {
+                                        "Remove bookmark"
+                                    } else {
+                                        "Bookmark"
+                                    })
                                     .ghost()
                                     .icon(if all_bookmarked {
                                         IconAsset::BookmarkOff
@@ -324,6 +353,7 @@ impl Gallery {
                             )
                             .child(
                                 Button::new("bulk-trash")
+                                    .tooltip("Move to trash")
                                     .ghost()
                                     .icon(IconAsset::Trash)
                                     .on_click(cx.listener(
