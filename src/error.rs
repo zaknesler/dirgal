@@ -37,4 +37,7 @@ pub enum AppError {
 
     #[error(transparent)]
     TrashError(#[from] trash::Error),
+
+    #[error(transparent)]
+    ClipboardError(#[from] arboard::Error),
 }

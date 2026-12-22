@@ -86,7 +86,12 @@ impl ImageEntry {
     ) -> Self {
         let thumb = thumb_dir.join(format!("{:016x}.png", content_hash.0));
         let thumb_exists = thumb.exists();
-        let path_lower: Arc<str> = Arc::from(file.path.to_string_lossy().to_lowercase().replace('\\', "/"));
+        let path_lower: Arc<str> = Arc::from(
+            file.path
+                .to_string_lossy()
+                .to_lowercase()
+                .replace('\\', "/"),
+        );
         let path_date = crate::core::path::extract_date_from_path(&file.path);
 
         Self {
@@ -137,12 +142,17 @@ fn decode_image(path: &Path) -> AppResult<image::DynamicImage> {
     Ok(apply_exif_orientation(image, orientation(path)))
 }
 
-/// Convert an image file to PNG bytes
-pub fn encode_png(path: &Path) -> AppResult<Vec<u8>> {
-    let mut bytes = std::io::Cursor::new(Vec::new());
-    decode_image(path)?.write_to(&mut bytes, image::ImageFormat::Png)?;
+/// Copy an image file's pixels to the clipboard
+pub fn copy_image(path: &Path) -> AppResult<()> {
+    let image = decode_image(path)?.into_rgba8();
 
-    Ok(bytes.into_inner())
+    arboard::Clipboard::new()?.set_image(arboard::ImageData {
+        width: image.width() as usize,
+        height: image.height() as usize,
+        bytes: image.into_raw().into(),
+    })?;
+
+    Ok(())
 }
 
 /// Read an image's displayed pixel dimensions without decoding it

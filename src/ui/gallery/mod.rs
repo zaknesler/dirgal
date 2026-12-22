@@ -1,6 +1,6 @@
 use crate::core::{
     config::Settings,
-    image::{ContentHash, ImageEntry, ImageId, SMALL_FILE_BYTES, encode_png},
+    image::{ContentHash, ImageEntry, ImageId, SMALL_FILE_BYTES, copy_image},
     store::Store,
     util,
 };
@@ -8,8 +8,8 @@ use crate::ui::viewer::ImageViewer;
 use crate::ui::{model::*, *};
 use gpui_kit::component::{IndexPath, input::InputState, select::SelectState};
 use gpui_kit::gpui::{
-    AnyWindowHandle, App, ClipboardItem, Context, Entity, FocusHandle, Focusable, Image,
-    ImageFormat, Window, prelude::*,
+    AnyWindowHandle, App, ClipboardItem, Context, Entity, FocusHandle, Focusable, Window,
+    prelude::*,
 };
 use library::Library;
 use lightbox::Lightbox;
@@ -979,23 +979,15 @@ impl Gallery {
             .collect()
     }
 
-    /// Copy the given image to the clipboard as a PNG
+    /// Copy the given image to the clipboard in the background
     fn copy_image_to_clipboard(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        cx.spawn(async move |_, cx| {
-            let result = cx
-                .background_executor()
-                .spawn(async move { encode_png(&path) })
-                .await;
-
-            match result {
-                Ok(bytes) => cx.update(|cx| {
-                    let image = Image::from_bytes(ImageFormat::Png, bytes);
-                    cx.write_to_clipboard(ClipboardItem::new_image(&image));
-                }),
-                Err(err) => tracing::warn!(error = %err, "failed to copy image"),
-            }
-        })
-        .detach();
+        cx.background_executor()
+            .spawn(async move {
+                if let Err(err) = copy_image(&path) {
+                    tracing::warn!(error = %err, "failed to copy image");
+                }
+            })
+            .detach();
     }
 
     /// Copy the path of the given image to the clipboard
