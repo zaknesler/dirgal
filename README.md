@@ -41,19 +41,15 @@ dirgal ~/Downloads ~/Pictures
 
 - Error/warning notifications (toasts or something)
   - Make utils return results, and handle all the error popups/tracing logs in the gallery
-- Stats (e.g. number of images, duplicate count, total size, num folders, etc.)
+- Copy and rename
 - Metadata info (including EXIF data)
 
 ### Ideas
 
 Some of these are completely out-of-scope and unrealistic, but would be nice to have:
 
-- Copy and rename
-- More keyboard navigation
-- Improved duplicate detection/experience (it currently hides duplicate images from the main view)
+- Tags?
 - Watch mode?
-- Image tagging?
-- RAW images?
-- Videos?
-- Similar image detection?
+- RAW images? (just the embedded preview)
+- perceptual/similar image detection?
 - Batch renaming?
