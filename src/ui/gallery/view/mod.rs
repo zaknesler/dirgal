@@ -77,6 +77,11 @@ pub trait GalleryView {
         image_ids.iter().position(|candidate| candidate == id)
     }
 
+    /// Return the images that can be selected, in display order
+    fn selectable_images(&self, image_ids: &[ImageId]) -> Vec<ImageId> {
+        image_ids.to_vec()
+    }
+
     /// Scroll to the requested target
     fn scroll_to(&mut self, image_ids: &[ImageId], target: ScrollTarget) -> bool;
 

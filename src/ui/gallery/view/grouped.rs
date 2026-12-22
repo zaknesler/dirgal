@@ -558,6 +558,14 @@ impl GalleryView for GroupedView {
         self.image_position(image_ids, id)
     }
 
+    /// Return the images in expanded groups
+    fn selectable_images(&self, image_ids: &[ImageId]) -> Vec<ImageId> {
+        self.visible_indices()
+            .into_iter()
+            .map(|index| image_ids[index].clone())
+            .collect()
+    }
+
     /// Scroll the grouped list to a target
     fn scroll_to(&mut self, image_ids: &[ImageId], target: ScrollTarget) -> bool {
         if self.rows.is_empty() {

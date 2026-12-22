@@ -712,20 +712,23 @@ impl Gallery {
 
     /// Add all images between the active image and the given image to the selection
     fn add_images_until_selection(&mut self, id: &ImageId, cx: &mut Context<Self>) {
-        if let Some(index) = self.filtered_images.iter().position(|item| item == id) {
+        let images = self
+            .current_view(cx)
+            .selectable_images(&self.filtered_images);
+
+        if let Some(index) = images.iter().position(|item| item == id) {
             if let Some(active_image) = &self.active_image {
-                let active_index = self
-                    .filtered_images
+                let active_index = images
                     .iter()
                     .position(|item| item == active_image)
-                    .unwrap_or(0);
+                    .unwrap_or(index);
 
                 let range = if active_index > index {
                     index..=active_index
                 } else {
                     active_index..=index
                 };
-                let additions: Vec<ImageId> = self.filtered_images[range]
+                let additions: Vec<ImageId> = images[range]
                     .iter()
                     .filter(|id| !self.selected_images.contains(id))
                     .cloned()
