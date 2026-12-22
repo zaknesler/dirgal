@@ -19,7 +19,8 @@ use std::sync::Arc;
 pub struct ImageMenu {
     pub content_hash: ContentHash,
     pub is_bookmarked: bool,
-    pub page: Page,
+    /// Page the image is shown on, or `None` in a preview window
+    pub page: Option<Page>,
 }
 
 pub struct ImageViewer {

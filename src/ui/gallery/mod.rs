@@ -8,8 +8,8 @@ use crate::ui::viewer::ImageViewer;
 use crate::ui::{model::*, *};
 use gpui_kit::component::{IndexPath, input::InputState, select::SelectState};
 use gpui_kit::gpui::{
-    App, ClipboardItem, Context, Entity, FocusHandle, Focusable, Image, ImageFormat, Window,
-    prelude::*,
+    AnyWindowHandle, App, ClipboardItem, Context, Entity, FocusHandle, Focusable, Image,
+    ImageFormat, Window, prelude::*,
 };
 use library::Library;
 use lightbox::Lightbox;
@@ -31,6 +31,7 @@ pub mod view;
 /// Main gallery view: grid of thumbnails, search, bookmarks, and lightbox
 pub struct Gallery {
     state: Entity<state::AppState>,
+    window: AnyWindowHandle,
 
     // Navigation
     page: Page,
@@ -131,6 +132,7 @@ impl Gallery {
 
         let mut this = Self {
             state,
+            window: window.window_handle(),
             page: config.page,
             focus_handle,
             input,

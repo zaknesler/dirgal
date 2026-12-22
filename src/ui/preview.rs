@@ -1,13 +1,15 @@
+use crate::core::image::ContentHash;
 use crate::ui::{
     CONTEXT_PREVIEW,
     actions::{self, ClosePreview},
+    gallery::Gallery,
     state::SharedAppState,
-    viewer::ImageViewer,
+    viewer::{ImageMenu, ImageViewer},
 };
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::gpui::{
-    App, AppContext as _, Bounds, Context, Entity, FocusHandle, Focusable, TitlebarOptions, Window,
-    WindowBounds, WindowOptions, prelude::*, px, size,
+    App, AppContext as _, Bounds, Context, Entity, FocusHandle, Focusable, TitlebarOptions,
+    WeakEntity, Window, WindowBounds, WindowOptions, prelude::*, px, size,
 };
 use std::path::Path;
 use std::sync::Arc;
@@ -16,16 +18,20 @@ const MIN_SIZE: f32 = 240.;
 const MAX_WINDOW_PERCENT: f32 = 0.8;
 
 pub struct PreviewWindow {
+    gallery: WeakEntity<Gallery>,
     path: Arc<Path>,
+    content_hash: ContentHash,
     viewer: Entity<ImageViewer>,
     focus_handle: FocusHandle,
 }
 
 impl PreviewWindow {
     pub fn view(
+        gallery: Entity<Gallery>,
         path: Arc<Path>,
         thumb: Option<Arc<Path>>,
         dimensions: Option<(u32, u32)>,
+        menu: ImageMenu,
         window: &mut Window,
         cx: &mut App,
     ) -> Entity<Self> {
@@ -42,14 +48,22 @@ impl PreviewWindow {
             })
             .detach();
 
+            // Close along with the main window
+            cx.observe_release_in(&gallery, window, |_, _, window, _| window.remove_window())
+                .detach();
+
+            let content_hash = menu.content_hash;
             let viewer = cx.new(|_| {
                 let mut viewer = ImageViewer::new(path.clone(), dimensions);
                 viewer.set_thumb(thumb);
+                viewer.set_menu(Some(menu));
                 viewer
             });
 
             Self {
+                gallery: gallery.downgrade(),
                 path,
+                content_hash,
                 viewer,
                 focus_handle,
             }
@@ -91,6 +105,19 @@ impl PreviewWindow {
             }),
             ..Default::default()
         }
+    }
+
+    /// Run an action through the gallery's own handler
+    fn forward<A>(
+        &self,
+        action: A,
+        handler: fn(&mut Gallery, &A, &mut Window, &mut Context<Gallery>),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.gallery
+            .update(cx, |gallery, cx| handler(gallery, &action, window, cx))
+            .ok();
     }
 
     fn handle_close(&mut self, _: &ClosePreview, window: &mut Window, _: &mut Context<Self>) {
@@ -136,6 +163,26 @@ impl Render for PreviewWindow {
             .on_action(cx.listener(Self::handle_zoom_out))
             .on_action(cx.listener(Self::handle_zoom_reset))
             .on_action(cx.listener(Self::handle_zoom_fill))
+            .on_action(cx.listener(|this, _: &actions::CopyImage, window, cx| {
+                let action = actions::CopyImage::Path(this.path.to_path_buf());
+                this.forward(action, Gallery::handle_copy_image, window, cx);
+            }))
+            .on_action(
+                cx.listener(|this, _: &actions::CopyPathToClipboard, window, cx| {
+                    let action = actions::CopyPathToClipboard::Path(this.path.to_path_buf());
+                    this.forward(action, Gallery::handle_copy_path_to_clipboard, window, cx);
+                }),
+            )
+            .on_action(cx.listener(|this, _: &actions::OpenInFinder, window, cx| {
+                let action = actions::OpenInFinder::Path(this.path.to_path_buf());
+                this.forward(action, Gallery::handle_open_in_finder, window, cx);
+            }))
+            .on_action(
+                cx.listener(|this, _: &actions::RevealInGallery, window, cx| {
+                    let action = actions::RevealInGallery(this.content_hash);
+                    this.forward(action, Gallery::handle_reveal_in_gallery, window, cx);
+                }),
+            )
             .size_full()
             .bg(cx.theme().background)
             .child(self.viewer.clone())

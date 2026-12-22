@@ -73,7 +73,7 @@ impl Gallery {
         let menu = ImageMenu {
             content_hash: entry.content_hash,
             is_bookmarked: self.get_bookmark_index(&entry.content_hash).is_some(),
-            page: self.page,
+            page: Some(self.page),
         };
 
         let viewer = lightbox.viewer.clone();

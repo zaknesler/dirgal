@@ -1,4 +1,5 @@
 use crate::ui::preview::PreviewWindow;
+use crate::ui::viewer::ImageMenu;
 use crate::ui::{
     gallery::view::{Direction, GalleryViewEvent, GroupHash, ScrollTarget, SelectionMode},
     model::*,
@@ -510,13 +511,23 @@ impl Gallery {
             return;
         };
 
-        let dimensions = self.get_image_entry(&id).and_then(|entry| entry.dimensions);
+        let Some(entry) = self.get_image_entry(&id) else {
+            return;
+        };
+
+        let dimensions = entry.dimensions;
+        let menu = ImageMenu {
+            content_hash: entry.content_hash,
+            is_bookmarked: false,
+            page: None,
+        };
+        let gallery = cx.entity();
         let thumb = self.peek_thumb_path(&id);
         let options = PreviewWindow::options(id.path(), dimensions, cx);
         let path = id.clone_path();
 
         gpui_kit::open_window(options, cx, move |window, cx| {
-            PreviewWindow::view(path, thumb, dimensions, window, cx)
+            PreviewWindow::view(gallery, path, thumb, dimensions, menu, window, cx)
         })
         .detach_and_log_err(cx);
     }
@@ -550,6 +561,14 @@ impl Gallery {
         self.reflow(cx);
 
         self.scroll_to_image(&id, cx);
+
+        // The action may have come from a preview window
+        let window = self.window;
+        cx.defer(move |cx| {
+            window
+                .update(cx, |_, window, _| window.activate_window())
+                .ok();
+        });
 
         cx.notify();
     }

@@ -124,7 +124,7 @@ impl ImageTile {
                 cx.emit(GalleryViewEvent::OpenImage(open_id.clone()));
             }))
             .context_menu(move |menu, _, _| {
-                Self::context_menu(menu, content_hash, is_bookmarked, page, &src_path)
+                Self::context_menu(menu, content_hash, is_bookmarked, Some(page), &src_path)
             })
             .child(div().absolute().inset_0().aspect_square().child(thumbnail))
             .when(DEBUG, |el| {
@@ -149,7 +149,7 @@ impl ImageTile {
         menu: gpui_kit::component::menu::PopupMenu,
         content_hash: ContentHash,
         is_bookmarked: bool,
-        page: Page,
+        page: Option<Page>,
         src_path: &Path,
     ) -> gpui_kit::component::menu::PopupMenu {
         menu.menu_with_icon(
@@ -157,42 +157,48 @@ impl ImageTile {
             IconAsset::ClipboardCopy,
             Box::new(actions::CopyImage::Path(src_path.to_path_buf())),
         )
-        .menu_with_icon(
-            "Trash",
-            IconAsset::Trash,
-            Box::new(actions::TrashFile::Path(src_path.to_path_buf())),
-        )
-        .menu_with_icon(
-            "Delete",
-            IconAsset::CircleX,
-            Box::new(actions::DeleteFile::Path(src_path.to_path_buf())),
-        )
+        .when(page.is_some(), |menu| {
+            menu.menu_with_icon(
+                "Trash",
+                IconAsset::Trash,
+                Box::new(actions::TrashFile::Path(src_path.to_path_buf())),
+            )
+            .menu_with_icon(
+                "Delete",
+                IconAsset::CircleX,
+                Box::new(actions::DeleteFile::Path(src_path.to_path_buf())),
+            )
+        })
         .separator()
+        .when(page.is_some(), |menu| {
+            menu.menu_with_icon(
+                if is_bookmarked {
+                    "Unbookmark"
+                } else {
+                    "Bookmark"
+                },
+                if is_bookmarked {
+                    IconAsset::BookmarkOff
+                } else {
+                    IconAsset::Bookmark
+                },
+                Box::new(actions::Bookmark::Hash(content_hash)),
+            )
+        })
         .menu_with_icon(
-            if is_bookmarked {
-                "Unbookmark"
-            } else {
-                "Bookmark"
-            },
-            if is_bookmarked {
-                IconAsset::BookmarkOff
-            } else {
-                IconAsset::Bookmark
-            },
-            Box::new(actions::Bookmark::Hash(content_hash)),
-        )
-        .menu_with_icon(
-            "Copy full path",
+            "Copy path",
             IconAsset::NotepadText,
             Box::new(actions::CopyPathToClipboard::Path(src_path.to_path_buf())),
         )
-        .menu_with_icon(
-            "Open in new window",
-            IconAsset::PictureInPicture,
-            Box::new(actions::OpenInPreviewWindow::Path(src_path.to_path_buf())),
-        )
+        .when(page.is_some(), |menu| {
+            menu.menu_with_icon(
+                "Open in new window",
+                IconAsset::PictureInPicture,
+                Box::new(actions::OpenInPreviewWindow::Path(src_path.to_path_buf())),
+            )
+        })
         .separator()
-        .when(page != Page::Gallery, |menu| {
+        .when(page != Some(Page::Gallery), |menu| {
             menu.menu_with_icon(
                 "Reveal in gallery",
                 IconAsset::Grid,
