@@ -22,7 +22,7 @@ use gpui_kit::component::{
 use gpui_kit::gpui::{Context, Entity, Window};
 use std::path::{Path, PathBuf};
 
-fn file_noun(count: usize) -> &'static str {
+pub(super) fn file_noun(count: usize) -> &'static str {
     if count == 1 { "file" } else { "files" }
 }
 
@@ -481,15 +481,19 @@ impl Gallery {
         &mut self,
         action: &actions::OpenInFinder,
         _: &mut Window,
-        _cx: &mut Context<Self>,
+        cx: &mut Context<Self>,
     ) {
         let path = match action {
             actions::OpenInFinder::Current => self.lightbox_image_id().map(ImageId::to_path_buf),
             actions::OpenInFinder::Path(p) => Some(p.clone()),
         };
 
-        if let Some(p) = path {
-            util::reveal_in_file_manager(&p);
+        if let Some(p) = path
+            && let Err(err) = util::reveal_in_file_manager(&p)
+        {
+            tracing::warn!(error = %err, "failed to open file manager");
+            let message = format!("Couldn't open {}", util::file_manager_label());
+            self.show_status(message, true, cx);
         }
     }
 

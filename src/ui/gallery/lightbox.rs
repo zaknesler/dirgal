@@ -276,6 +276,7 @@ impl Gallery {
                 .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
                 .child(counter())
                 .child(name())
+                .children(self.render_status())
                 .child(info())
                 .child(actions()),
         )

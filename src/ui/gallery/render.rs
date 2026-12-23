@@ -10,6 +10,7 @@ use gpui_kit::component::{
     input::Input,
     select::Select,
     tab::{Tab, TabBar},
+    tag::Tag,
     tooltip::Tooltip,
     v_flex,
 };
@@ -226,34 +227,53 @@ impl Gallery {
                     .child(count_label),
             )
             .child(
-                div().flex_none().ml_auto().child(
-                    ToggleGroup::new("view-toggle")
-                        .segmented()
-                        .outline()
-                        .children(View::ALL.iter().map(|(view, name, icon)| {
-                            Toggle::new(*view)
-                                .tooltip(format!("{name} view"))
-                                .icon(*icon)
-                                .checked(self.settings.view == *view)
-                                .when(self.settings.view == *view, |el| el.bg(cx.theme().switch))
-                        }))
-                        .on_click(cx.listener(|this, checked: &Vec<bool>, window, cx| {
-                            cx.stop_propagation();
+                h_flex()
+                    .flex_none()
+                    .ml_auto()
+                    .gap_3()
+                    .children(self.render_status())
+                    .child(
+                        ToggleGroup::new("view-toggle")
+                            .segmented()
+                            .outline()
+                            .children(View::ALL.iter().map(|(view, name, icon)| {
+                                Toggle::new(*view)
+                                    .tooltip(format!("{name} view"))
+                                    .icon(*icon)
+                                    .checked(self.settings.view == *view)
+                                    .when(self.settings.view == *view, |el| {
+                                        el.bg(cx.theme().switch)
+                                    })
+                            }))
+                            .on_click(cx.listener(|this, checked: &Vec<bool>, window, cx| {
+                                cx.stop_propagation();
 
-                            // Treat as radio button
-                            let clicked = checked
-                                .iter()
-                                .enumerate()
-                                .filter(|(_, checked)| **checked)
-                                .map(|(index, _)| View::ALL[index].0)
-                                .find(|view| *view != this.settings.view);
+                                // Treat as radio button
+                                let clicked = checked
+                                    .iter()
+                                    .enumerate()
+                                    .filter(|(_, checked)| **checked)
+                                    .map(|(index, _)| View::ALL[index].0)
+                                    .find(|view| *view != this.settings.view);
 
-                            if let Some(view) = clicked {
-                                this.set_view(view, window, cx);
-                            }
-                        })),
-                ),
+                                if let Some(view) = clicked {
+                                    this.set_view(view, window, cx);
+                                }
+                            })),
+                    ),
             )
+    }
+
+    /// Render the current status message
+    pub(super) fn render_status(&self) -> Option<Tag> {
+        let status = self.status.as_ref()?;
+        let tag = if status.is_error {
+            Tag::danger().outline()
+        } else {
+            Tag::secondary()
+        };
+
+        Some(tag.flex_none().child(status.message.clone()))
     }
 
     fn render_floating_actions(&self, cx: &mut Context<Self>) -> impl IntoElement {

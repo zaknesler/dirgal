@@ -6,11 +6,13 @@ use crate::core::{
 };
 use crate::ui::viewer::ImageViewer;
 use crate::ui::{model::*, *};
+use constant::STATUS_DURATION;
 use gpui_kit::component::{IndexPath, input::InputState, select::SelectState};
 use gpui_kit::gpui::{
-    AnyWindowHandle, App, ClipboardItem, Context, Entity, FocusHandle, Focusable, Window,
-    prelude::*,
+    AnyWindowHandle, App, ClipboardItem, Context, Entity, FocusHandle, Focusable, SharedString,
+    Task, Window, prelude::*,
 };
+use handler::file_noun;
 use library::Library;
 use lightbox::Lightbox;
 use std::path::Path;
@@ -27,6 +29,13 @@ pub mod library;
 pub mod lightbox;
 pub mod render;
 pub mod view;
+
+/// Message shown briefly after an action
+struct Status {
+    message: SharedString,
+    is_error: bool,
+    _timer: Task<()>,
+}
 
 /// Main gallery view: grid of thumbnails, search, bookmarks, and lightbox
 pub struct Gallery {
@@ -50,6 +59,7 @@ pub struct Gallery {
     active_image: Option<ImageId>,
     selected_images: Vec<ImageId>,
     is_refreshing: bool,
+    status: Option<Status>,
 
     // Views
     grid_view: Entity<GridView>,
@@ -151,6 +161,7 @@ impl Gallery {
             active_image: None,
             selected_images: Vec::new(),
             is_refreshing: false,
+            status: None,
             thumbs: HashMap::new(),
             queue: VecDeque::new(),
             num_running: 0,
@@ -623,13 +634,15 @@ impl Gallery {
                     this.update(cx, |gallery, cx| {
                         gallery.is_refreshing = false;
                         gallery.reload_from_state(cx);
+                        gallery.show_status("Refreshed", false, cx);
                         tracing::debug!("refresh completed");
                     })
                     .ok();
                 }
                 Err(err) => {
-                    this.update(cx, |gallery, _| {
+                    this.update(cx, |gallery, cx| {
                         gallery.is_refreshing = false;
+                        gallery.show_status("Refresh failed", true, cx);
                     })
                     .ok();
                     tracing::warn!(error = %err, "refresh failed");
@@ -914,7 +927,32 @@ impl Gallery {
 
         if let Err(err) = Store::save_bookmarks(&bookmarks) {
             tracing::warn!(?err, "failed to save bookmarks to store");
+            self.show_status("Couldn't save bookmarks", true, cx);
         }
+    }
+
+    /// Show a short message in the header for a few seconds
+    fn show_status(
+        &mut self,
+        message: impl Into<SharedString>,
+        is_error: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let timer = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(STATUS_DURATION).await;
+            this.update(cx, |gallery, cx| {
+                gallery.status = None;
+                cx.notify();
+            })
+            .ok();
+        });
+
+        self.status = Some(Status {
+            message: message.into(),
+            is_error,
+            _timer: timer,
+        });
+        cx.notify();
     }
 
     /// Move files to the trash and remove them from the gallery
@@ -929,7 +967,16 @@ impl Gallery {
             }
         }
 
-        // TODO: better feedback?
+        let failed = paths.len() - trashed.len();
+        if failed > 0 {
+            let message = format!("Couldn't move {failed} {} to the trash", file_noun(failed));
+            self.show_status(message, true, cx);
+        } else {
+            let count = trashed.len();
+            let message = format!("Moved {count} {} to the trash", file_noun(count));
+            self.show_status(message, false, cx);
+        }
+
         if !trashed.is_empty() {
             self.remove_paths_from_library(&trashed, cx);
         }
@@ -948,7 +995,16 @@ impl Gallery {
             }
         }
 
-        // TODO: better feedback here too!
+        let failed = paths.len() - deleted.len();
+        if failed > 0 {
+            let message = format!("Couldn't delete {failed} {}", file_noun(failed));
+            self.show_status(message, true, cx);
+        } else {
+            let count = deleted.len();
+            let message = format!("Deleted {count} {}", file_noun(count));
+            self.show_status(message, false, cx);
+        }
+
         if !deleted.is_empty() {
             self.remove_paths_from_library(&deleted, cx);
         }
@@ -981,19 +1037,29 @@ impl Gallery {
 
     /// Copy the given image to the clipboard in the background
     fn copy_image_to_clipboard(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        cx.background_executor()
-            .spawn(async move {
-                if let Err(err) = copy_image(&path) {
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move { copy_image(&path) })
+                .await;
+
+            this.update(cx, |gallery, cx| match result {
+                Ok(()) => gallery.show_status("Image copied", false, cx),
+                Err(err) => {
                     tracing::warn!(error = %err, "failed to copy image");
+                    gallery.show_status("Couldn't copy image", true, cx);
                 }
             })
-            .detach();
+            .ok();
+        })
+        .detach();
     }
 
     /// Copy the path of the given image to the clipboard
     fn copy_path_to_clipboard(&mut self, path: &Path, cx: &mut Context<Self>) {
         let path = path.to_string_lossy().to_string();
         cx.write_to_clipboard(ClipboardItem::new_string(path));
+        self.show_status("Path copied", false, cx);
     }
 
     /// Copy the paths of all selected images to the clipboard
@@ -1009,6 +1075,12 @@ impl Gallery {
             .collect();
 
         cx.write_to_clipboard(ClipboardItem::new_string(paths.join("\n")));
+
+        let message = match paths.len() {
+            1 => "Path copied".to_string(),
+            count => format!("{count} paths copied"),
+        };
+        self.show_status(message, false, cx);
     }
 
     /// Enlarge thumbnails in the active view

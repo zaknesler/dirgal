@@ -16,26 +16,25 @@ pub fn file_manager_label() -> &'static str {
 }
 
 /// Open the given path in the file explorer for the current OS
-pub fn reveal_in_file_manager(path: &Path) {
+pub fn reveal_in_file_manager(path: &Path) -> std::io::Result<()> {
     #[cfg(target_os = "macos")]
     std::process::Command::new("open")
         .arg("-R")
         .arg(path)
-        .spawn()
-        .ok();
+        .spawn()?;
 
     #[cfg(target_os = "windows")]
     std::process::Command::new("explorer")
         .arg("/select,")
         .arg(path)
-        .spawn()
-        .ok();
+        .spawn()?;
 
     #[cfg(target_os = "linux")]
     std::process::Command::new("xdg-open")
         .arg(path.parent().unwrap_or(path))
-        .spawn()
-        .ok();
+        .spawn()?;
+
+    Ok(())
 }
 
 /// Formats a number as a string with commas for readability

@@ -1,5 +1,8 @@
 pub const DEBUG: bool = false;
 
+/// How long a status message stays visible
+pub const STATUS_DURATION: std::time::Duration = std::time::Duration::from_secs(3);
+
 pub const MIN_COLS: usize = 1;
 pub const MAX_COLS: usize = 20;
 
