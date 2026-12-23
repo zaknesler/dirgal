@@ -986,18 +986,22 @@ impl Gallery {
     /// Permanently delete files and remove successfully deleted paths from the gallery
     fn delete_files(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) {
         let mut deleted = Vec::new();
+        let mut last_error = None;
 
         // Delete each file individually so we can track which ones succeeded
         for path in paths {
             match std::fs::remove_file(path) {
                 Ok(()) => deleted.push(path.clone()),
-                Err(err) => tracing::warn!(?err, ?path, "failed to delete file"),
+                Err(err) => {
+                    tracing::warn!(?err, ?path, "failed to delete file");
+                    last_error = Some(err);
+                }
             }
         }
 
         let failed = paths.len() - deleted.len();
-        if failed > 0 {
-            let message = format!("Couldn't delete {failed} {}", file_noun(failed));
+        if let Some(err) = last_error {
+            let message = format!("Couldn't delete {failed} {}: {err}", file_noun(failed));
             self.show_status(message, true, cx);
         } else {
             let count = deleted.len();
