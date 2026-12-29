@@ -19,6 +19,10 @@ pub struct Args {
     #[clap(long, conflicts_with = "generate_thumbs")]
     pub no_scan: bool,
 
+    /// Scan and update the cache, then exit without opening the gallery
+    #[clap(long, conflicts_with = "no_scan")]
+    pub no_open: bool,
+
     /// Pre-generate all thumbnails before opening
     #[clap(long)]
     pub generate_thumbs: bool,

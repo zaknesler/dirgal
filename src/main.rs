@@ -35,6 +35,14 @@ fn main() -> error::AppResult<()> {
         return Ok(());
     }
 
+    if args.no_open {
+        let scanner = ImageScanner::scan(roots, thumb_dir)?;
+        if args.generate_thumbs {
+            scanner.generate_thumbnails()?;
+        }
+        return Ok(());
+    }
+
     let scanner = load_scanner(roots, thumb_dir, args.generate_thumbs, args.no_scan)?;
 
     let refresh_on_start = scanner.source == ScanSource::Cache && !args.no_scan;
